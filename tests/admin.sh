@@ -259,7 +259,31 @@ printf 'user = "admin:%s"\n' "$(cat "$dir/admin")" >"$tmp/auth"
 start
 [[ $(code -K "$tmp/oldauth" "$url/health") == 401 ]]
 stop
+
+# A user-chosen password is stored as an Argon2id hash and used for login.
+# Start the second manager in the same namespace without the first owner's link.
+ip link del bw0
+chosen=$tmp/chosen
+BLOODWIRE_ADMIN_PASSWORD='correct-horse-battery-staple' ./bloodwire init "$chosen" 127.0.0.1:51820 10.8.0.0/24 -
+grep -Eq '^\$argon2id\$' "$chosen/admin"
+dir=$chosen
+printf 'user = "admin:%s"\n' 'correct-horse-battery-staple' >"$tmp/auth"
+printf 'user = "admin:%s"\n' 'wrong-password-123' >"$tmp/chosenbad"
+start
+[[ $(code -K "$tmp/auth" "$url/health") == 200 ]]
+[[ $(code -K "$tmp/chosenbad" "$url/health") == 401 ]]
+stop
+BLOODWIRE_ADMIN_PASSWORD='a-second-strong-password' ./bloodwire reset-admin "$chosen"
+grep -Eq '^\$argon2id\$' "$chosen/admin"
+cp "$tmp/auth" "$tmp/oldauth"
+printf 'user = "admin:%s"\n' 'a-second-strong-password' >"$tmp/auth"
+start
+[[ $(code -K "$tmp/oldauth" "$url/health") == 401 ]]
+[[ $(code -K "$tmp/auth" "$url/health") == 200 ]]
+stop
+if BLOODWIRE_ADMIN_PASSWORD=short ./bloodwire init "$tmp/short" 127.0.0.1:51820 10.8.0.0/24 - 2>/dev/null; then exit 1; fi
 echo "PASS admin authentication, rotate, rename, settings, backup and health"
+echo "PASS chosen admin password, hashing and reset"
 echo "PASS malformed admin requests rejected without state changes"
 echo "PASS health drift detection and reconcile repair"
 SANDBOX

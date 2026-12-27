@@ -1,12 +1,12 @@
 # Deployment and operations
 
-Keep any existing VPN separate while evaluating Bloodwire. Run one manager per network namespace, and make sure the host kernel supports WireGuard before starting. The repository [compose.yaml](../compose.yaml) is the recommended deployment; the [main README](../README.md) has the five-minute setup.
+Keep any existing VPN separate while evaluating Bloodwire. Run one manager per network namespace, and make sure the host kernel supports WireGuard before starting. The main [README](../README.md) has the short image-first setup; this file collects the detailed Compose, Docker, and native service notes.
 
 ## Docker Compose
 
-The published image is `ghcr.io/benmch/bloodwire:0.1` (also `:0.1.0`, `:latest`, and per-commit architecture tags) for Linux amd64 and arm64. The image is a scratch filesystem containing only the statically linked `/bloodwire` executable and `/data`. There is no shell, dynamic loader, `wg`, or `ip`.
+The published image is `ghcr.io/benmch/bloodwire:0.2` (also `:0.2.0`, `:latest`, and per-commit architecture tags) for Linux amd64 and arm64. It is a scratch filesystem containing only the statically linked `/bloodwire` executable and `/data`. There is no shell, dynamic loader, `wg`, or `ip`.
 
-Compose:
+[compose.yaml](../compose.yaml):
 
 - publishes only `51820:51820/udp` and binds the dashboard to host loopback at `127.0.0.1:51821:51821/tcp`;
 - sets `BLOODWIRE_ADMIN_INTERFACE=eth0` so the container's HTTP child listens on the Docker bridge interface, which the loopback-only host port mapping can reach;
@@ -16,21 +16,39 @@ Compose:
 
 The listener never binds a wildcard address: with `BLOODWIRE_ADMIN_INTERFACE=eth0` it binds the container's `eth0` address, and without it, `127.0.0.1`. A client arriving through `bw0` cannot reach the admin UI.
 
-If you change the public UDP port, update the `ports:` mapping. If you change the local listen port from 51820, keep the container-side port consistent in the mapping. Replace the example endpoint and subnet in `init` with your own. Initialize once after creating the volume; re-running `init` against an existing state directory fails safely.
+Download the Compose file and initialize with your chosen admin password. It must be 8–128 characters; only the short-lived `init` container receives the environment variable, and the stored credential is an Argon2id hash.
 
 ```sh
-docker compose run --rm --no-deps bloodwire init \
-  /data/state vpn.example.org:51820 10.8.0.0/24 -
-docker compose up -d --wait
+curl -fsSLO https://raw.githubusercontent.com/BenMcH/bloodwire/main/compose.yaml
 
-# Dashboard password (username: admin)
-docker compose cp bloodwire:/data/state/admin - | tar -xO
+printf 'Admin password: '
+read -rs BLOODWIRE_ADMIN_PASSWORD; echo
+export BLOODWIRE_ADMIN_PASSWORD
+
+docker compose run --rm --no-deps -e BLOODWIRE_ADMIN_PASSWORD bloodwire init \
+  /data/state vpn.example.org:51820 10.8.0.0/24 -
+
+unset BLOODWIRE_ADMIN_PASSWORD
+docker compose up -d --wait
 ```
 
-For remote administration, tunnel host loopback over SSH; do not add a public TCP port mapping.
+Sign in at <http://127.0.0.1:51821> as `admin`. For remote administration, tunnel host loopback over SSH; do not add a public TCP mapping.
 
 ```sh
 ssh -N -L 127.0.0.1:51821:127.0.0.1:51821 user@server
+```
+
+If you change the public UDP port, update the `ports:` mapping. If you change the local listen port from 51820, keep the container-side port consistent. Re-running `init` against an existing state directory fails safely. To reset a forgotten password with the stack stopped:
+
+```sh
+docker compose stop
+printf 'New admin password: '
+read -rs BLOODWIRE_ADMIN_PASSWORD; echo
+export BLOODWIRE_ADMIN_PASSWORD
+docker compose run --rm --no-deps -e BLOODWIRE_ADMIN_PASSWORD bloodwire \
+  reset-admin /data/state
+unset BLOODWIRE_ADMIN_PASSWORD
+docker compose start
 ```
 
 Docker Desktop and some rootless or user-namespace setups do not expose the kernel WireGuard interface or required capabilities in the same way as a Linux Docker daemon. Verify with `docker compose exec bloodwire /bloodwire check /data/state` and an isolated client before cutover.
@@ -56,15 +74,24 @@ docker compose exec bloodwire /bloodwire check /data/state
 
 `backup` snapshots one published generation, validates it, and refuses to overwrite an existing file. Each successful edit also keeps three rolling generations (`previous.1` through `previous.3`) in the state directory; they share the same disk and are not off-host backups.
 
-Restore validates a backup into a fresh directory and creates a new admin password there. Keep the original volume until the recovered instance is verified. Restore into a clean container and do not leave two owners of `bw0` running.
+Restore validates a backup into a fresh directory and creates a random admin password file for compatibility. Keep the original volume until the recovered instance is verified, and do not leave two owners of `bw0` running. Set a new password on the fresh volume with `reset-admin` before serving it.
 
 ```sh
 docker compose down
 docker volume create bloodwire-recovered
+
 docker run --rm --network none --read-only \
   -v bloodwire-recovered:/data \
   -v "$PWD/bloodwire-backup.json:/backup.json:ro" \
-  ghcr.io/benmch/bloodwire:0.1 restore /data/state /backup.json
+  ghcr.io/benmch/bloodwire:0.2 restore /data/state /backup.json
+
+printf 'Recovered admin password: '
+read -rs BLOODWIRE_ADMIN_PASSWORD; echo
+export BLOODWIRE_ADMIN_PASSWORD
+docker run --rm --network none --read-only -v bloodwire-recovered:/data \
+  -e BLOODWIRE_ADMIN_PASSWORD ghcr.io/benmch/bloodwire:0.2 \
+  reset-admin /data/state
+unset BLOODWIRE_ADMIN_PASSWORD
 
 docker run -d --name bloodwire-recovered --restart unless-stopped \
   --read-only --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID \
@@ -74,51 +101,32 @@ docker run -d --name bloodwire-recovered --restart unless-stopped \
   -e BLOODWIRE_ADMIN_INTERFACE=eth0 \
   -v bloodwire-recovered:/data -p 51820:51820/udp \
   -p 127.0.0.1:51821:51821/tcp \
-  ghcr.io/benmch/bloodwire:0.1 serve /data/state
+  ghcr.io/benmch/bloodwire:0.2 serve /data/state
 ```
 
-Read the recovered password with `docker cp bloodwire-recovered:/data/state/admin - | tar -xO`. A surviving `bw0` owned by a different state directory is deliberately refused; start recovery in a clean network namespace or remove the old instance first. Older backups can reauthorize revoked peers; review before serving.
+A surviving `bw0` owned by a different state directory is deliberately refused; start recovery in a clean network namespace or remove the old instance first. Older backups can reauthorize revoked peers; review before serving. Restore validation rejects malformed archives, invalid keys, and ownership mismatches before writing state. Files are created atomically in a mode-0700 directory.
 
-To make a backup from a running Compose project on demand, see the first block above. Restore validation rejects malformed archives, invalid keys, and ownership mismatches before writing state. Files are created atomically in a mode-0700 directory.
+## Direct Docker run
 
-## Manual Docker run
+The image-first quick start in the main README uses this path. It sets `BLOODWIRE_ADMIN_PASSWORD` only on the ephemeral `init` container (or `reset-admin`), and runs the service with:
 
-The published image can run without Compose. This variant publishes UDP and keeps the dashboard on **container loopback**, unreachable from the host unless you share the network namespace (for example a root `socat`/`nsenter` relay on a trusted local host). That is deliberate: no TCP listener is exposed.
+- `--read-only`, `--cap-drop ALL`, and only `NET_ADMIN`, `SETUID`, `SETGID`, `SYS_CHROOT`;
+- `--security-opt no-new-privileges`;
+- `BLOODWIRE_ADMIN_INTERFACE=eth0` and `-p 127.0.0.1:51821:51821/tcp`, which keeps the dashboard on host loopback;
+- `-p 51820:51820/udp` for WireGuard;
+- the named `bloodwire-data` volume at `/data`.
 
-```sh
-docker volume create bloodwire-data
+The server never needs `BLOODWIRE_ADMIN_PASSWORD`; it reads the stored hash from `/data/state/admin`. The variable is scrubbed at startup when not consumed by `init` or `reset-admin`, so it does not reach the unprivileged web child.
 
-docker run --rm --network none --read-only \
-  -v bloodwire-data:/data ghcr.io/benmch/bloodwire:0.1 \
-  init /data/state vpn.example.org:51820 10.33.0.0/24,fd42:1234::/64 - \
-  10.33.0.1/24,fd42:1234::1/64 51820
+To back up a running container, use `docker exec bloodwire /bloodwire backup /data/state /data/backup.json`, then copy the file out with `docker cp`. To inspect the generated password fallback on an old deployment, copy `/data/state/admin` privately; new deployments should choose a password instead.
 
-docker run -d --name bloodwire --restart unless-stopped \
-  --read-only --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID \
-  --cap-add SETGID --cap-add SYS_CHROOT --security-opt no-new-privileges \
-  --sysctl net.ipv6.conf.all.disable_ipv6=0 \
-  --sysctl net.ipv6.conf.default.disable_ipv6=0 \
-  -v bloodwire-data:/data -p 51820:51820/udp \
-  ghcr.io/benmch/bloodwire:0.1
-```
-
-Use `-v bloodwire-data:/data` with the backup command below. To access the loopback-only UI from a trusted local terminal, relay container port 51821 through a temporary host loopback listener and delete the relay afterward:
+If you want the older loopback-only container listener (no published TCP port), omit `BLOODWIRE_ADMIN_INTERFACE` and the `-p 127.0.0.1:51821:51821/tcp` flag. The dashboard then listens only on container loopback, and a trusted local relay can reach it:
 
 ```sh
 pid=$(docker inspect -f '{{.State.Pid}}' bloodwire)
 test "$pid" -gt 1 && socat TCP4-LISTEN:51821,bind=127.0.0.1,reuseaddr,fork \
   "EXEC:nsenter -t $pid -n socat STDIO TCP4:127.0.0.1:51821"
 ```
-
-For a remote VM, forward SSH local port 51821 to that host loopback. Read the admin password privately from the volume's `state/admin` file. Avoid putting credentials in process arguments or logs.
-
-```sh
-docker run --rm --network none --read-only \
-  -v bloodwire-data:/data ghcr.io/benmch/bloodwire:0.1 \
-  backup /data/state /data/backup.json
-```
-
-Then copy `backup.json` out with a temporary helper container (or use `docker cp` against a running container).
 
 ## Building the image
 
@@ -142,23 +150,30 @@ The [systemd unit](bloodwire.service) expects a root-owned executable in `/usr/l
 ```sh
 sudo install -m 0755 bloodwire-amd64 /usr/local/bin/bloodwire
 sudo install -d -m 0700 /var/lib/bloodwire
-sudo /usr/local/bin/bloodwire init /var/lib/bloodwire vpn.example.org:51820 10.8.0.0/24 -
+
+printf 'Admin password: '
+read -rs BLOODWIRE_ADMIN_PASSWORD; echo
+export BLOODWIRE_ADMIN_PASSWORD
+sudo --preserve-env=BLOODWIRE_ADMIN_PASSWORD /usr/local/bin/bloodwire \
+  init /var/lib/bloodwire vpn.example.org:51820 10.8.0.0/24 -
+unset BLOODWIRE_ADMIN_PASSWORD
+
 sudo cp deploy/bloodwire.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now bloodwire
 ```
 
-The native admin listener defaults to `127.0.0.1:51821`. Username is `admin`; the random password is in `/var/lib/bloodwire/admin`. Keeping the listener loopback-only is intentional: use SSH forwarding or a trusted encrypted proxy for remote access.
+The native admin listener defaults to `127.0.0.1:51821`; sign in as `admin` with the password chosen at init. Keeping the listener loopback-only is intentional: use SSH forwarding or a trusted encrypted proxy for remote access. Without `BLOODWIRE_ADMIN_PASSWORD`, `init` writes a generated 64-character password to the owner-only `admin` file for backward compatibility.
 
 ## Operating the manager
 
 Authenticated `GET /health` returns 200 when `bw0` is up with its expected addresses and MTU, and the kernel server public key, port, active peer identities, and host routes match desired state. It returns 503 on drift. It does not compare preshared keys, test reachability, or inspect forwarding policy. Authenticated `POST /reconcile` with body `apply` and header `X-Bloodwire: 1` reapplies state after an ownership check; unmanaged peers on the owned link are removed. The manager never silently adopts a foreign `bw0`.
 
-Use `bloodwire reset-admin DIR` with the service stopped to replace the random password. The old password stops working on restart. The HTTP worker rejects mismatched browser origins and returns 429 after ten failed logins per 30-second window; a correct password still works. Keep SSH or another trusted encrypted access boundary in front of the listener.
+Use `bloodwire reset-admin DIR` (or the image equivalent) with the service stopped and `BLOODWIRE_ADMIN_PASSWORD` set to replace the password. The new credential is stored as a libsodium Argon2id hash; the old password stops working on restart. Without the variable, `reset-admin` falls back to writing a generated 64-character password in `admin`. The HTTP worker rejects mismatched browser origins and returns 429 after ten failed logins per 30-second window; a correct password still works. Keep SSH or another trusted encrypted access boundary in front of the listener.
 
-The single admin can pause or resume peers (removing or restoring kernel access while reserving keys and addresses), rotate peer identities (invalidating the old client profile immediately), rename peers, and edit per-peer routes and DNS. Revoking a peer removes it from current state; older backups still contain its secrets. Use the Offline CLI commands documented in the main README, or the dashboard, when changing settings. Every generated client config or QR code contains the device private key.
+The single admin can pause or resume peers (removing or restoring kernel access while reserving keys and addresses), rotate peer identities (invalidating the old client profile immediately), rename peers, and edit per-peer routes and DNS. Revoking a peer removes it from current state; older backups still contain its secrets. Use the dashboard or the offline CLI commands documented in the main README when changing settings. Every generated client config or QR code contains the device private key.
 
-State files are plaintext in a mode-0700 directory with mode-0600 files. Protect the host, volume, and backups. The web process is trusted to authorize peer operations including intentional client secret export; a compromise of the UI could manage peers. The server private key is excluded from the web protocol. This release has not had an independent security audit.
+State files are plaintext in a mode-0700 directory with mode-0600 files. The password record is a hash for chosen passwords, or a generated 64-character value for legacy deployments. Protect the host, volume, and backups. The web process is trusted to authorize peer operations including intentional client secret export; a compromise of the UI could manage peers. The server private key is excluded from the web protocol. This release has not had an independent security audit.
 
 ## Explicit forwarding policy
 

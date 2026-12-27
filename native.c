@@ -135,6 +135,42 @@ static bool save(const char *data) {
   }
   return !fsync(dir);
 }
+// User-chosen passwords are stored as libsodium Argon2id hashes. If no
+// password is supplied, keep the historical generated 64-hex password so
+// existing deployments and tooling can still read it from the admin file.
+static bool password_record(char *out, size_t cap) {
+  const char *chosen = getenv("BLOODWIRE_ADMIN_PASSWORD");
+  if (chosen && *chosen) {
+    size_t n = strlen(chosen);
+    bool ok = n >= 8 && n <= 128 && cap >= crypto_pwhash_STRBYTES &&
+              !crypto_pwhash_str(out, chosen, n,
+                                 crypto_pwhash_OPSLIMIT_INTERACTIVE,
+                                 crypto_pwhash_MEMLIMIT_INTERACTIVE);
+    unsetenv("BLOODWIRE_ADMIN_PASSWORD");
+    if (!ok)
+      fprintf(stderr, "bloodwire: BLOODWIRE_ADMIN_PASSWORD must be 8 to 128 "
+                      "characters.\n");
+    return ok;
+  }
+  unsigned char key[32];
+  randombytes_buf(key, sizeof key);
+  bool ok = sodium_bin2hex(out, cap, key, sizeof key) != NULL;
+  sodium_memzero(key, sizeof key);
+  return ok;
+}
+static bool password_legacy(const char *record) {
+  if (strlen(record) != 64)
+    return false;
+  for (const char *p = record; *p; p++)
+    if (!((*p >= '0' && *p <= '9') || (*p >= 'a' && *p <= 'f')))
+      return false;
+  return true;
+}
+static bool password_verify(const char *record, const char *pass) {
+  if (password_legacy(record))
+    return strlen(pass) == 64 && !sodium_memcmp(record, pass, 64);
+  return !crypto_pwhash_str_verify(record, pass, strlen(pass));
+}
 static bool directory(const char *path, bool create) {
   if (create && mkdir(path, 0700))
     return false;
@@ -145,12 +181,14 @@ static bool directory(const char *path, bool create) {
     return false;
   if (!create)
     return true;
+  char admin[crypto_pwhash_STRBYTES];
+  if (!password_record(admin, sizeof admin) || !writefile("admin", admin)) {
+    sodium_memzero(admin, sizeof admin);
+    return false;
+  }
+  sodium_memzero(admin, sizeof admin);
   unsigned char key[32];
   char hex[65];
-  randombytes_buf(key, 32);
-  sodium_bin2hex(hex, sizeof hex, key, 32);
-  if (!writefile("admin", hex))
-    return false;
   randombytes_buf(key, 32);
   sodium_bin2hex(hex, sizeof hex, key, 32);
   return writefile("owner", hex);
@@ -324,12 +362,14 @@ static enum MHD_Result handle(void *cls, struct MHD_Connection *c,
     }
 
     char *pass = NULL, *user = MHD_basic_auth_get_username_password(c, &pass);
-    bool ok = user && EQ(user, "admin") && pass && strlen(pass) == 64 &&
-              !sodium_memcmp(pass, password, 64);
+    bool ok = user && EQ(user, "admin") && pass &&
+              password_verify(password, pass);
     if (user)
       MHD_free(user);
-    if (pass)
+    if (pass) {
+      sodium_memzero(pass, strlen(pass));
       MHD_free(pass);
+    }
     if (!ok) {
       if (failures >= 10)
         return respond(c, 429, "text/plain", "Try again later");
@@ -388,8 +428,11 @@ static enum MHD_Result handle(void *cls, struct MHD_Connection *c,
 static void web(pid_t parent) {
   char jail[] = ".empty-XXXXXX";
   if (prctl(PR_SET_PDEATHSIG, SIGTERM) || getppid() != parent ||
-      !load("admin", password) || strlen(password) != 64 || !mkdtemp(jail) ||
-      chroot(jail) || chdir("/") || unlinkat(dir, jail, AT_REMOVEDIR))
+      !load("admin", password) ||
+      !(password_legacy(password) ||
+        !strncmp(password, "$argon2id$", 10)) ||
+      !mkdtemp(jail) || chroot(jail) || chdir("/") ||
+      unlinkat(dir, jail, AT_REMOVEDIR))
     _exit(1);
   close(dir);
   // A single-ID user namespace cannot map nobody. Drop every capability there
@@ -458,6 +501,10 @@ static bool dispatch(char *op, char *s) {
     return put(args[atoi(s)]);
   if (EQ(op, "start")) {
     umask(077);
+    // Only init/reset-admin consume the chosen password. Never carry it into
+    // the long-running manager or its unprivileged web child.
+    if (!args[0] || (!EQ(args[0], "init") && !EQ(args[0], "reset-admin")))
+      unsetenv("BLOODWIRE_ADMIN_PASSWORD");
     const char *backend = getenv("BLOODWIRE_BACKEND");
 #ifdef BW_NETLINK
     if (backend && !EQ(backend, "tools") && !EQ(backend, "netlink"))
@@ -478,12 +525,13 @@ static bool dispatch(char *op, char *s) {
   if (EQ(op, "print"))
     return write(1, s, strlen(s)) == (ssize_t)strlen(s);
   if (EQ(op, "reset-admin")) {
-    unsigned char key[32];
-    char hex[65], temp[48];
-    randombytes_buf(key, sizeof key);
-    sodium_bin2hex(hex, sizeof hex, key, sizeof key);
+    char record[crypto_pwhash_STRBYTES], temp[48];
+    if (!password_record(record, sizeof record))
+      return false;
     snprintf(temp, sizeof temp, ".admin-%08x", randombytes_random());
-    if (!writefile(temp, hex))
+    bool ok = writefile(temp, record);
+    sodium_memzero(record, sizeof record);
+    if (!ok)
       return false;
     if (rename(temp, "admin")) {
       unlink(temp);

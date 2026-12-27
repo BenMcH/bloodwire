@@ -1,9 +1,12 @@
 FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2 AS build
 RUN apk add --no-cache build-base linux-headers libsodium-dev libsodium-static libnl3-dev libnl3-static cmake pkgconf curl
 WORKDIR /src
-RUN curl -fsSL https://ftp.gnu.org/gnu/libmicrohttpd/libmicrohttpd-1.0.2.tar.gz -o mhd.tar.gz && \
-    curl -fsSL https://distfiles.alpinelinux.org/distfiles/v3.23/libqrencode-4.1.1.tar.gz -o qr.tar.gz && \
-    curl -fsSL https://distfiles.alpinelinux.org/distfiles/v3.23/wireguard-tools-1.0.20250521.tar.xz -o wg.tar.xz
+RUN curl -fsSL --retry 5 --retry-delay 3 --connect-timeout 20 \
+      https://ftp.gnu.org/gnu/libmicrohttpd/libmicrohttpd-1.0.2.tar.gz -o mhd.tar.gz && \
+    curl -fsSL --retry 5 --retry-delay 3 --connect-timeout 20 \
+      https://distfiles.alpinelinux.org/distfiles/v3.23/libqrencode-4.1.1.tar.gz -o qr.tar.gz && \
+    curl -fsSL --retry 5 --retry-delay 3 --connect-timeout 20 \
+      https://distfiles.alpinelinux.org/distfiles/v3.23/wireguard-tools-1.0.20250521.tar.xz -o wg.tar.xz
 COPY sources.sha256 .
 RUN sha256sum -c sources.sha256 && for f in *.tar.*; do tar xf "$f"; done
 RUN cd libmicrohttpd-1.0.2 && ./configure --disable-shared --enable-static --disable-https --disable-examples --disable-doc && make -j4 -C src && make -C src install

@@ -1,6 +1,6 @@
 services:
   bloodwire:
-    image: ${BLOODWIRE_IMAGE:-ghcr.io/benmch/bloodwire:0.1}
+    image: ${BLOODWIRE_IMAGE:-ghcr.io/benmch/bloodwire:0.2}
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
