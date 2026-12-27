@@ -63,3 +63,10 @@ jobs:
           docker buildx imagetools create -t "$REPO:$version" -t "$REPO:${version%.*}" -t "$REPO:latest" \
             "$REPO:sha-$GITHUB_SHA-amd64" "$REPO:sha-$GITHUB_SHA-arm64"
           docker buildx imagetools inspect "$REPO:$version" --raw | jq -e '[.manifests[].platform.architecture] | sort == ["amd64","arm64"]'
+      - name: Publish image anonymously
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api --method PATCH /user/packages/container/bloodwire -f visibility=public >/dev/null
+          docker logout ghcr.io >/dev/null 2>&1 || true
+          docker buildx imagetools inspect "$REPO:$(awk -F'"' '/version:/ {print $2}' package.blood)" >/dev/null

@@ -1,20 +1,95 @@
-# Deployment in a test VM
+# Deployment and operations
 
-Keep the existing VPN separate. Run only one manager per network namespace. Ensure that the kernel supports WireGuard before starting either deployment.
+Keep any existing VPN separate while evaluating Bloodwire. Run one manager per network namespace, and make sure the host kernel supports WireGuard before starting. The repository [compose.yaml](../compose.yaml) is the recommended deployment; the [main README](../README.md) has the five-minute setup.
 
-## Scratch image
+## Docker Compose
 
-Use `make image` from the repository root. The Makefile stages the Blood musl archive and the embedded frontend before Docker builds the static Linux amd64 image. The final filesystem contains only /bloodwire and a data mount point. There is no shell or dynamic loader. The build pins the Alpine base digest and checks the three upstream source hashes in [sources.sha256](../sources.sha256). Alpine compiler, libnl and libsodium package revisions follow the 3.23 repositories.
+The published image is `ghcr.io/benmch/bloodwire:0.1` (also `:0.1.0`, `:latest`, and per-commit architecture tags) for Linux amd64 and arm64. The image is a scratch filesystem containing only the statically linked `/bloodwire` executable and `/data`. There is no shell, dynamic loader, `wg`, or `ip`.
 
-The default architecture is amd64. For arm64 use `make static ARCH=arm64 IMAGE=bloodwire:arm64` with an arm64-capable Docker builder. The Blood archive was cross-compiled for arm64, but the linked image and tests have only been verified on amd64. The native Netlink build also requires pkg-config and libnl-route-3 development headers. The scratch executable uses Netlink exclusively and rejects the tools override. The optional read-only `bloodwire check DIR` compares stored configuration against the owned kernel interface in the current network namespace. It requires NET_ADMIN and does not start the web process.
+Compose:
 
-For an automated smoke test run `make test-image`. It creates a temporary Docker volume, runs without external networking, and verifies HTTP peer creation and restart. For a persistent lab deployment, replace the example endpoint and subnets and pick a new volume.
+- publishes only `51820:51820/udp` and binds the dashboard to host loopback at `127.0.0.1:51821:51821/tcp`;
+- sets `BLOODWIRE_ADMIN_INTERFACE=eth0` so the container's HTTP child listens on the Docker bridge interface, which the loopback-only host port mapping can reach;
+- runs read-only with `NET_ADMIN`, `SETUID`, `SETGID`, and `SYS_CHROOT`, `no-new-privileges`, and IPv6 enabled in the container;
+- stores all state in the named `state` volume mounted at `/data`;
+- checks `/bloodwire check /data/state` every 30 seconds.
+
+The listener never binds a wildcard address: with `BLOODWIRE_ADMIN_INTERFACE=eth0` it binds the container's `eth0` address, and without it, `127.0.0.1`. A client arriving through `bw0` cannot reach the admin UI.
+
+If you change the public UDP port, update the `ports:` mapping. If you change the local listen port from 51820, keep the container-side port consistent in the mapping. Replace the example endpoint and subnet in `init` with your own. Initialize once after creating the volume; re-running `init` against an existing state directory fails safely.
+
+```sh
+docker compose run --rm --no-deps bloodwire init \
+  /data/state vpn.example.org:51820 10.8.0.0/24 -
+docker compose up -d --wait
+
+# Dashboard password (username: admin)
+docker compose cp bloodwire:/data/state/admin - | tar -xO
+```
+
+For remote administration, tunnel host loopback over SSH; do not add a public TCP port mapping.
+
+```sh
+ssh -N -L 127.0.0.1:51821:127.0.0.1:51821 user@server
+```
+
+Docker Desktop and some rootless or user-namespace setups do not expose the kernel WireGuard interface or required capabilities in the same way as a Linux Docker daemon. Verify with `docker compose exec bloodwire /bloodwire check /data/state` and an isolated client before cutover.
+
+### Updating
+
+```sh
+docker compose pull
+docker compose up -d --wait
+```
+
+Restarting or replacing the manager does not tear down `bw0` or drop established WireGuard sessions. Existing clients keep their handshake and continue passing traffic.
+
+### Backup and restore
+
+Named backups are written inside `/data` with owner-only permissions. They contain all VPN private keys in plaintext, so move them off-host promptly and encrypt them.
+
+```sh
+docker compose exec bloodwire /bloodwire backup /data/state /data/backup.json
+docker compose cp bloodwire:/data/backup.json ./bloodwire-backup.json
+docker compose exec bloodwire /bloodwire check /data/state
+```
+
+`backup` snapshots one published generation, validates it, and refuses to overwrite an existing file. Each successful edit also keeps three rolling generations (`previous.1` through `previous.3`) in the state directory; they share the same disk and are not off-host backups.
+
+Restore validates a backup into a fresh directory and creates a new admin password there. Keep the original volume until the recovered instance is verified. Restore into a clean container and do not leave two owners of `bw0` running.
+
+```sh
+docker compose down
+docker volume create bloodwire-recovered
+docker run --rm --network none --read-only \
+  -v bloodwire-recovered:/data \
+  -v "$PWD/bloodwire-backup.json:/backup.json:ro" \
+  ghcr.io/benmch/bloodwire:0.1 restore /data/state /backup.json
+
+docker run -d --name bloodwire-recovered --restart unless-stopped \
+  --read-only --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID \
+  --cap-add SETGID --cap-add SYS_CHROOT --security-opt no-new-privileges \
+  --sysctl net.ipv6.conf.all.disable_ipv6=0 \
+  --sysctl net.ipv6.conf.default.disable_ipv6=0 \
+  -e BLOODWIRE_ADMIN_INTERFACE=eth0 \
+  -v bloodwire-recovered:/data -p 51820:51820/udp \
+  -p 127.0.0.1:51821:51821/tcp \
+  ghcr.io/benmch/bloodwire:0.1 serve /data/state
+```
+
+Read the recovered password with `docker cp bloodwire-recovered:/data/state/admin - | tar -xO`. A surviving `bw0` owned by a different state directory is deliberately refused; start recovery in a clean network namespace or remove the old instance first. Older backups can reauthorize revoked peers; review before serving.
+
+To make a backup from a running Compose project on demand, see the first block above. Restore validation rejects malformed archives, invalid keys, and ownership mismatches before writing state. Files are created atomically in a mode-0700 directory.
+
+## Manual Docker run
+
+The published image can run without Compose. This variant publishes UDP and keeps the dashboard on **container loopback**, unreachable from the host unless you share the network namespace (for example a root `socat`/`nsenter` relay on a trusted local host). That is deliberate: no TCP listener is exposed.
 
 ```sh
 docker volume create bloodwire-data
 
 docker run --rm --network none --read-only \
-  -v bloodwire-data:/data bloodwire:local \
+  -v bloodwire-data:/data ghcr.io/benmch/bloodwire:0.1 \
   init /data/state vpn.example.org:51820 10.33.0.0/24,fd42:1234::/64 - \
   10.33.0.1/24,fd42:1234::1/64 51820
 
@@ -23,10 +98,11 @@ docker run -d --name bloodwire --restart unless-stopped \
   --cap-add SETGID --cap-add SYS_CHROOT --security-opt no-new-privileges \
   --sysctl net.ipv6.conf.all.disable_ipv6=0 \
   --sysctl net.ipv6.conf.default.disable_ipv6=0 \
-  -v bloodwire-data:/data -p 51820:51820/udp bloodwire:local
+  -v bloodwire-data:/data -p 51820:51820/udp \
+  ghcr.io/benmch/bloodwire:0.1
 ```
 
-The second command publishes UDP in the VM. It does not publish HTTP. The management listener is confined to **container loopback**. Publishing a TCP port will not reach it. A trusted administration proxy or SSH service can share the network namespace without mounting the volume. Keep access private and use encrypted transport for any remote hop. To inspect the UI locally on a Linux Docker host, an alternative is a temporary loopback relay using socat and nsenter, run as root on the VM.
+Use `-v bloodwire-data:/data` with the backup command below. To access the loopback-only UI from a trusted local terminal, relay container port 51821 through a temporary host loopback listener and delete the relay afterward:
 
 ```sh
 pid=$(docker inspect -f '{{.State.Pid}}' bloodwire)
@@ -34,39 +110,89 @@ test "$pid" -gt 1 && socat TCP4-LISTEN:51821,bind=127.0.0.1,reuseaddr,fork \
   "EXEC:nsenter -t $pid -n socat STDIO TCP4:127.0.0.1:51821"
 ```
 
-Stop the relay before restarting or removing the container. For a remote VM, use SSH local port forwarding to that VM's loopback. On a trusted local terminal, read the admin password privately from the volume's `state/admin` file. Avoid passing credentials to process arguments or collecting them in logs. The mounted state contains VPN secrets, including previous generations.
-
-To make a backup from the running container, use a new filename each time and copy it to encrypted storage.
+For a remote VM, forward SSH local port 51821 to that host loopback. Read the admin password privately from the volume's `state/admin` file. Avoid putting credentials in process arguments or logs.
 
 ```sh
-docker exec bloodwire /bloodwire backup /data/state /data/backup.json
+docker run --rm --network none --read-only \
+  -v bloodwire-data:/data ghcr.io/benmch/bloodwire:0.1 \
+  backup /data/state /data/backup.json
 ```
 
-## Native service
+Then copy `backup.json` out with a temporary helper container (or use `docker cp` against a running container).
 
-The [systemd unit](bloodwire.service) expects a root-owned executable in `/usr/local/bin` and an initialized `/var/lib/bloodwire` directory. Install the dynamic dependencies from the main README. The service needs access to the host network namespace and will manage bw0 there. Validate on a dedicated VM before enabling it. The unit deliberately leaves interface teardown to the administrator. Stop the manager before offline configuration changes. The service file has been syntax-checked only.
+## Building the image
+
+`make image` stages the Blood musl archive and embedded frontend before Docker builds the local `bloodwire:local` amd64 image. `make static` extracts the resulting executable to `build/bloodwire-amd64` with its SHA-256 file. Use `ARCH=arm64 IMAGE=bloodwire:arm64` on an arm64-capable builder; the release workflow builds and tests both architectures natively on GitHub runners.
+
+The build pins the Alpine base digest in [Dockerfile](../Dockerfile) and checks the upstream source hashes in [sources.sha256](../sources.sha256). Alpine package revisions follow the 3.23 repositories.
+
+```sh
+make test-image     # isolated image smoke test
+make test-static    # full isolated tests against the static Netlink executable
+```
+
+The scratch executable uses direct Netlink and rejects `BLOODWIRE_BACKEND=tools`. `bloodwire check DIR` verifies stored configuration against the owned kernel interface and does not start the web process.
+
+## Native binary and systemd
+
+Release archives contain static `bloodwire-amd64` and `bloodwire-arm64` executables. `make static` reproduces amd64 (or `make static ARCH=arm64`); `make netlink` builds a dynamic Netlink executable for local development. The default `make` build uses system `wg` and `ip` tools and needs libmicrohttpd, libqrencode, libsodium, and their development headers.
+
+The [systemd unit](bloodwire.service) expects a root-owned executable in `/usr/local/bin` and an initialized `/var/lib/bloodwire` directory. It needs access to the host network namespace and manages `bw0` there. Validate on a dedicated VM before enabling it. The unit leaves interface teardown to the administrator; stop the manager before offline CLI changes. The unit file has been syntax-checked but not exercised by an automated boot test.
+
+```sh
+sudo install -m 0755 bloodwire-amd64 /usr/local/bin/bloodwire
+sudo install -d -m 0700 /var/lib/bloodwire
+sudo /usr/local/bin/bloodwire init /var/lib/bloodwire vpn.example.org:51820 10.8.0.0/24 -
+sudo cp deploy/bloodwire.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now bloodwire
+```
+
+The native admin listener defaults to `127.0.0.1:51821`. Username is `admin`; the random password is in `/var/lib/bloodwire/admin`. Keeping the listener loopback-only is intentional: use SSH forwarding or a trusted encrypted proxy for remote access.
 
 ## Operating the manager
 
-Authenticated GET /health returns 200 when bw0 is up with its expected addresses and MTU, and the kernel server public key, port, active peer identities and host routes match desired state. It returns 503 on drift. This check does not compare preshared keys, test reachability or inspect forwarding policy. Authenticated POST /reconcile with body `apply` and header `X-Bloodwire: 1` reapplies state after the ownership check. Unknown peers on the owned link are removed. The manager never silently adopts a foreign bw0.
+Authenticated `GET /health` returns 200 when `bw0` is up with its expected addresses and MTU, and the kernel server public key, port, active peer identities, and host routes match desired state. It returns 503 on drift. It does not compare preshared keys, test reachability, or inspect forwarding policy. Authenticated `POST /reconcile` with body `apply` and header `X-Bloodwire: 1` reapplies state after an ownership check; unmanaged peers on the owned link are removed. The manager never silently adopts a foreign `bw0`.
 
-Use `bloodwire reset-admin DIR` with the service stopped to replace the random password. The old password stops working on restart. The HTTP worker rejects mismatched browser origins and returns 429 after ten failed logins per 30-second window. A correct password still works. Keep SSH or another trusted encrypted access boundary in front of the loopback listener. The single admin can rotate peer identities. Rotation invalidates the old client profile immediately, and requires reinstalling the new one. Named manual backups are owner-only files inside DIR. Move them off-host securely and prune them separately.
+Use `bloodwire reset-admin DIR` with the service stopped to replace the random password. The old password stops working on restart. The HTTP worker rejects mismatched browser origins and returns 429 after ten failed logins per 30-second window; a correct password still works. Keep SSH or another trusted encrypted access boundary in front of the listener.
+
+The single admin can pause or resume peers (removing or restoring kernel access while reserving keys and addresses), rotate peer identities (invalidating the old client profile immediately), rename peers, and edit per-peer routes and DNS. Revoking a peer removes it from current state; older backups still contain its secrets. Use the Offline CLI commands documented in the main README, or the dashboard, when changing settings. Every generated client config or QR code contains the device private key.
+
+State files are plaintext in a mode-0700 directory with mode-0600 files. Protect the host, volume, and backups. The web process is trusted to authorize peer operations including intentional client secret export; a compromise of the UI could manage peers. The server private key is excluded from the web protocol. This release has not had an independent security audit.
 
 ## Explicit forwarding policy
 
-The optional native command below prints an nftables batch. It has no network side effects. Review it and run nft in the same network namespace as bw0. The scratch image does not contain nft. A separate network administrator remains responsible for enabling forwarding in that namespace, return routes, local service protection and WAN exposure. Existing firewall chains can still deny traffic.
+The native binaries include the optional command below. It prints an nftables batch and has no network side effects. Review it, then apply it in the same network namespace as `bw0`. The scratch image contains no `nft` executable, so generate the file with a native binary and apply it from a namespace-aware helper or host install. A separate network administrator remains responsible for enabling forwarding in that namespace, return routes, local service protection, and WAN exposure. Existing firewall chains can still deny traffic.
 
 ```sh
 bloodwire firewall eth0 routed isolated 192.168.50.0/24,fd42:1234::/64 > bloodwire.nft
 nft --check --file bloodwire.nft
-# After reviewing the policy in the target VM
+# After review in the target network namespace
 nft --file bloodwire.nft
 ```
 
-The modes are `routed` or `nat4` (IPv4 masquerading only), and `isolated` or `mesh` (peer-to-peer forwarding). The final argument is the permitted list of destination CIDRs through that uplink. Other forwarded traffic involving bw0 is denied except for established replies. The generated batch creates an exclusive inet bloodwire table and refuses a name collision. Remove only that table with `nft delete table inet bloodwire` if retiring this policy. Removing it also removes its restrictions.
+Modes are `routed` or `nat4` (IPv4 masquerading only), and `isolated` or `mesh` (peer-to-peer forwarding). The final argument permits forwarded traffic to listed destination CIDRs through that uplink; other forwarded traffic involving `bw0` is denied except established replies. The batch creates an exclusive inet `bloodwire` table and refuses a name collision. Retire it with `nft delete table inet bloodwire`; that also removes its restrictions.
 
 ## WireGuard adapter
 
 `make netlink` builds `build/bloodwire` with the pinned [WireGuard embeddable library](https://git.zx2c4.com/wireguard-tools/tree/contrib/embeddable-wg-library) (LGPL-2.1-or-later). The archive is verified against [sources.sha256](../sources.sha256) before extraction. The default native `make` build uses system tools and needs no download. On a native Netlink build, `BLOODWIRE_BACKEND=tools` explicitly selects the reference tools implementation. There is no fallback after a partial kernel update.
 
-The Netlink adapter gets the existing device, retains existing peer sessions, submits per-peer host routes and explicitly removes missing peers. It avoids sending unchanged preshared keys. It exposes only the server public key, port and peer public keys, host routes, handshake and counters to the status renderer. `make test-netlink` runs isolated interoperability, migration, restart, administration and 253-peer tests with each backend.
+The Netlink adapter gets the existing device, retains existing peer sessions, submits per-peer host routes, and explicitly removes missing peers. It avoids sending unchanged preshared keys. It exposes only the server public key, port, peer public keys, host routes, handshake times, and counters to the status renderer. `make test-netlink` runs isolated interoperability, migration, restart, administration, and 253-peer tests with each backend.
+
+## Dashboard checks
+
+The first-peer wizard reviews the initialized server before creating a peer. The dashboard computes rates from per-key deltas in memory; refreshing starts a new history. Settings can update advertised endpoints, the listen port, and client defaults. The repair action requires confirmation and removes unmanaged peers on `bw0`.
+
+For an optional DOM integration test, install jsdom 26 in a temporary directory and use Node.js 22 or later. It drives the embedded frontend against an isolated manager, including setup, rename, rotation, port changes, and a manual snapshot. This is a test-only dependency.
+
+```sh
+testdir=$(mktemp -d)
+npm install --prefix "$testdir" --ignore-scripts jsdom@26
+NODE_PATH="$testdir/node_modules" bash tests/dashboard.sh
+```
+
+## Measurements
+
+Run `make && make image && IMAGE=bloodwire:local bash tests/idle.sh` for an optional 30-second comparison with a local Docker daemon. Native Bloodwire runs in a private network namespace. The two containers run on Docker network `none` with `NET_ADMIN`, no host mounts, and wg-easy firewall hooks disabled. No peers or active UI sessions are used.
+
+On Linux 7.3.10 x86-64 (100 clock ticks/s) with wg-easy v14 (`sha256:32ec7e...`), the scratch container measured about 1.5 MiB summed RSS and zero CPU ticks over 30 seconds, while wg-easy measured about 65 MiB RSS, four ticks (0.13% of one core), and a 166.6 MiB image. RSS comes from process stat counters and can double-count shared pages; CPU excludes short-lived subprocesses. These are idle observations, not sustained-load results.
