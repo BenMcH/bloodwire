@@ -1,0 +1,2815 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#061017">
+<title>Bloodwire</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230891b2'/%3E%3Ctext x='32' y='32' dy='0.35em' text-anchor='middle' font-family='sans-serif' font-size='32' font-weight='600' fill='white'%3EB%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #061017;
+    --bg-deep: #040b10;
+    --panel: rgba(13, 31, 42, .78);
+    --panel-2: rgba(9, 23, 32, .86);
+    --border: rgba(125, 200, 220, .14);
+    --border-strong: rgba(125, 200, 220, .28);
+    --text: #e7f4f8;
+    --text-dim: #9bb5c1;
+    --muted: #6f8b99;
+    --accent: #22d3ee;
+    --accent-2: #0891b2;
+    --accent-soft: rgba(34, 211, 238, .11);
+    --ok: #34d399;
+    --ok-soft: rgba(52, 211, 153, .11);
+    --warn: #fbbf24;
+    --warn-soft: rgba(251, 191, 36, .1);
+    --danger: #fb7185;
+    --danger-soft: rgba(251, 113, 133, .11);
+    --radius: 20px;
+    --radius-sm: 12px;
+    --shadow: 0 24px 60px -24px rgba(0, 0, 0, .75);
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background:
+      radial-gradient(900px 520px at 10% -12%, rgba(8, 145, 178, .24), transparent 62%),
+      radial-gradient(780px 460px at 94% -4%, rgba(34, 211, 238, .1), transparent 58%),
+      radial-gradient(760px 540px at 50% 112%, rgba(14, 116, 144, .13), transparent 62%);
+  }
+  .bg-grid {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(125, 200, 220, .045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(125, 200, 220, .045) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: radial-gradient(ellipse 90% 62% at 50% 0%, #000 22%, transparent 82%);
+    mask-image: radial-gradient(ellipse 90% 62% at 50% 0%, #000 22%, transparent 82%);
+  }
+  ::selection { background: rgba(34, 211, 238, .3); color: #fff; }
+  button, input { font: inherit; }
+  button { color: inherit; }
+  svg { display: block; }
+  code { font-family: var(--mono); }
+
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .skip-link {
+    position: fixed;
+    top: -60px; left: 12px;
+    z-index: 100;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #04222b;
+    font-weight: 650;
+    text-decoration: none;
+    transition: top .15s;
+  }
+  .skip-link:focus { top: 12px; }
+
+  /* Top bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    border-bottom: 1px solid var(--border);
+    background: rgba(6, 16, 23, .78);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+  }
+  .topbar-inner {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 13px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+  .brand-logo {
+    width: 38px; height: 38px;
+    flex: none;
+    filter: drop-shadow(0 8px 18px rgba(34, 211, 238, .22));
+  }
+  .brand-name {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: .01em;
+    line-height: 1.2;
+  }
+  .brand-sub {
+    margin-top: 2px;
+    font-size: 11px;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--muted);
+    line-height: 1.2;
+  }
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .status-cluster {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-right: 4px;
+  }
+  .live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .01em;
+    white-space: nowrap;
+    transition: color .2s, background .2s, border-color .2s;
+  }
+  .live-pill .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    flex: none;
+  }
+  .live-pill.is-live {
+    color: #6ee7b7;
+    background: var(--ok-soft);
+    border-color: rgba(52, 211, 153, .26);
+  }
+  .live-pill.is-live .dot {
+    background: var(--ok);
+    box-shadow: 0 0 0 3px rgba(52, 211, 153, .15);
+    animation: breathe 2.6s ease-in-out infinite;
+  }
+  .live-pill.is-connecting,
+  .live-pill.is-loading {
+    color: #a5f3fc;
+    background: var(--accent-soft);
+    border-color: rgba(34, 211, 238, .26);
+  }
+  .live-pill.is-connecting .dot,
+  .live-pill.is-loading .dot {
+    background: var(--accent);
+    animation: pulseDot 1s ease-in-out infinite;
+  }
+  .live-pill.is-error {
+    color: #fda4af;
+    background: var(--danger-soft);
+    border-color: rgba(251, 113, 133, .3);
+  }
+  .live-pill.is-error .dot { background: var(--danger); }
+  .updated-text {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, .035);
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 550;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, transform .15s, filter .15s, color .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, .07);
+    border-color: var(--border-strong);
+  }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn svg { width: 15px; height: 15px; flex: none; }
+  .btn-primary {
+    background: linear-gradient(135deg, #2dd4ee, #0891b2);
+    border-color: rgba(148, 235, 248, .45);
+    color: #03212b;
+    font-weight: 650;
+    box-shadow: 0 10px 26px -12px rgba(34, 211, 238, .7);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #4cdcf2, #0aa2c4);
+    border-color: rgba(165, 243, 252, .6);
+    filter: brightness(1.04);
+  }
+  .btn-danger {
+    background: linear-gradient(135deg, #fb7185, #e11d48);
+    border-color: rgba(253, 164, 175, .4);
+    color: #fff;
+    font-weight: 650;
+    box-shadow: 0 10px 26px -12px rgba(251, 113, 133, .6);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: linear-gradient(135deg, #fda4af, #e11d48);
+    border-color: rgba(253, 164, 175, .55);
+  }
+  .btn-ghost-danger {
+    color: #fda4af;
+    border-color: transparent;
+    background: transparent;
+  }
+  .btn-ghost-danger:hover:not(:disabled) {
+    color: #fecdd3;
+    background: var(--danger-soft);
+    border-color: rgba(251, 113, 133, .25);
+  }
+  .btn-sm {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    gap: 6px;
+  }
+  .btn-sm svg { width: 14px; height: 14px; }
+  .icon-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 36px; height: 36px;
+    flex: none;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .icon-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, .06);
+    color: var(--text);
+  }
+  .icon-btn:disabled { opacity: .35; cursor: default; }
+  .icon-btn svg { width: 18px; height: 18px; }
+  .icon-btn-sm { width: 28px; height: 28px; border-radius: 8px; }
+  .icon-btn-sm svg { width: 14px; height: 14px; }
+  .icon-btn.is-spinning svg { animation: spin .9s linear infinite; }
+  .spinner {
+    width: 14px; height: 14px;
+    flex: none;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    animation: spin .7s linear infinite;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .btn:focus-visible, .icon-btn:focus-visible { outline-offset: 2px; }
+
+  /* Page layout */
+  .page {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 26px 24px 64px;
+  }
+
+  .banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: rgba(251, 191, 36, .085);
+    border: 1px solid rgba(251, 191, 36, .28);
+    color: #fde68a;
+    font-size: 13px;
+  }
+  .banner > svg { width: 17px; height: 17px; flex: none; color: var(--warn); }
+  .banner-text { flex: 1; min-width: 200px; line-height: 1.45; overflow-wrap: anywhere; }
+  .banner .btn {
+    height: 30px;
+    font-size: 12px;
+    border-color: rgba(251, 191, 36, .3);
+    color: #fde68a;
+    background: rgba(251, 191, 36, .08);
+  }
+  .banner .btn:hover:not(:disabled) {
+    background: rgba(251, 191, 36, .16);
+    border-color: rgba(251, 191, 36, .45);
+  }
+
+  .card {
+    background: linear-gradient(160deg, rgba(16, 37, 50, .8), rgba(8, 21, 29, .88));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 18px 42px -30px rgba(0, 0, 0, .9);
+  }
+
+  /* Overview */
+  .overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, .95fr);
+    gap: 16px;
+    margin-bottom: 30px;
+  }
+  .interface-card {
+    position: relative;
+    overflow: hidden;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+  }
+  .interface-card::before {
+    content: "";
+    position: absolute;
+    top: -140px; right: -110px;
+    width: 320px; height: 320px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(34, 211, 238, .16), transparent 68%);
+    pointer-events: none;
+  }
+  .card-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    font-weight: 650;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .card-eyebrow svg { width: 15px; height: 15px; color: var(--accent); }
+  .iface-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 999px;
+    background: rgba(34, 211, 238, .08);
+    border: 1px solid rgba(34, 211, 238, .2);
+    color: #a5f3fc;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .03em;
+    white-space: nowrap;
+  }
+  .address-block { min-width: 0; }
+  .micro-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .address-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .address-value {
+    font-family: var(--mono);
+    font-size: clamp(21px, 2.8vw, 28px);
+    font-weight: 600;
+    letter-spacing: -.01em;
+    color: #f2fbfd;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+    min-width: 0;
+  }
+  .address-value.is-empty,
+  .meta-value.is-empty,
+  .key-code.is-empty {
+    color: var(--muted);
+    font-family: var(--sans);
+    font-weight: 450;
+    font-size: 14px;
+  }
+  .key-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 10px 10px 13px;
+    border-radius: 12px;
+    background: rgba(2, 10, 15, .45);
+    border: 1px solid var(--border);
+    min-width: 0;
+  }
+  .key-code {
+    flex: 1;
+    min-width: 0;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: #c7e4ed;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+    margin-top: auto;
+  }
+  .meta-item { min-width: 0; }
+  .meta-value-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+  }
+  .meta-value {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #d3eaf1;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .meta-value-row .icon-btn { margin: -5px -5px 0 0; }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .stat-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+    padding: 16px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: linear-gradient(160deg, rgba(16, 36, 48, .74), rgba(8, 21, 29, .86));
+    transition: border-color .18s, transform .18s;
+  }
+  .stat-card:hover { border-color: var(--border-strong); }
+  .stat-icon {
+    width: 32px; height: 32px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .stat-icon svg { width: 16px; height: 16px; }
+  .stat-value {
+    font-size: clamp(20px, 2vw, 24px);
+    font-weight: 650;
+    letter-spacing: -.02em;
+    line-height: 1.15;
+    color: #f2fbfd;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .stat-label {
+    margin-top: 2px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* Peers section */
+  .section-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .section-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-head h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 650;
+    letter-spacing: -.015em;
+  }
+  .count-badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 24px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .06);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-size: 11.5px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+  .section-sub {
+    margin: 5px 0 0;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .search-wrap {
+    position: relative;
+    width: min(260px, 100%);
+  }
+  .search-wrap > svg {
+    position: absolute;
+    top: 50%; left: 12px;
+    transform: translateY(-50%);
+    width: 15px; height: 15px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .search-input {
+    width: 100%;
+    height: 38px;
+    padding: 0 34px 0 35px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: rgba(4, 14, 20, .55);
+    color: var(--text);
+    font-size: 13px;
+    transition: border-color .15s, box-shadow .15s, background .15s;
+  }
+  .search-input::placeholder { color: var(--muted); }
+  .search-input:hover { border-color: var(--border-strong); }
+  .search-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: rgba(4, 14, 20, .8);
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, .13);
+  }
+  .search-input::-webkit-search-cancel-button { display: none; }
+  .filter-clear {
+    position: absolute;
+    top: 50%; right: 6px;
+    transform: translateY(-50%);
+    width: 26px; height: 26px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .filter-clear:hover { color: var(--text); background: rgba(255, 255, 255, .07); }
+  .filter-clear svg { width: 13px; height: 13px; }
+
+  .peers-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 16px;
+  }
+  .peer-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    min-width: 0;
+    padding: 17px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: linear-gradient(160deg, rgba(17, 39, 52, .84), rgba(8, 22, 30, .92));
+    transition: border-color .18s, transform .18s, box-shadow .18s;
+  }
+  .peer-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 18px; right: 18px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(34, 211, 238, .45), transparent);
+    opacity: 0;
+    transition: opacity .18s;
+  }
+  .peer-card:hover {
+    border-color: var(--border-strong);
+    transform: translateY(-2px);
+    box-shadow: 0 22px 44px -28px rgba(0, 0, 0, .95);
+  }
+  .peer-card:hover::before { opacity: 1; }
+  .peer-top {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+  .avatar {
+    width: 44px; height: 44px;
+    border-radius: 13px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16);
+  }
+  .peer-id { flex: 1; min-width: 0; }
+  .peer-name {
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: -.005em;
+    color: #f2fbfd;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .peer-address {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    margin: 2px 0 0 -2px;
+    padding: 2px 5px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition: color .15s, background .15s;
+  }
+  .peer-address span {
+    text-align: left;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .peer-address svg { width: 11px; height: 11px; flex: none; opacity: .7; }
+  .peer-address:hover:not(:disabled) { color: var(--text); background: rgba(255, 255, 255, .06); }
+  .peer-address:disabled { cursor: default; color: var(--muted); }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 999px;
+    flex: none;
+    font-size: 11.5px;
+    font-weight: 650;
+    white-space: nowrap;
+    border: 1px solid transparent;
+  }
+  .status-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .status-pill.is-online {
+    color: #6ee7b7;
+    background: var(--ok-soft);
+    border-color: rgba(52, 211, 153, .24);
+  }
+  .status-pill.is-online .dot { background: var(--ok); }
+  .status-pill.is-idle {
+    color: #fcd34d;
+    background: var(--warn-soft);
+    border-color: rgba(251, 191, 36, .24);
+  }
+  .status-pill.is-idle .dot { background: var(--warn); }
+  .status-pill.is-stale {
+    color: #fda4af;
+    background: var(--danger-soft);
+    border-color: rgba(251, 113, 133, .24);
+  }
+  .status-pill.is-stale .dot { background: var(--danger); }
+  .status-pill.is-never {
+    color: var(--text-dim);
+    background: rgba(255, 255, 255, .045);
+    border-color: var(--border);
+  }
+  .status-pill.is-never .dot { background: var(--muted); }
+
+  .peer-key-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 6px 6px 10px;
+    border-radius: 10px;
+    background: rgba(2, 10, 15, .4);
+    border: 1px solid var(--border);
+    min-width: 0;
+  }
+  .peer-key {
+    flex: 1;
+    min-width: 0;
+    font-size: 11.5px;
+    color: #b6d5df;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .peer-key.is-empty { color: var(--muted); }
+
+  .peer-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .mini-stat {
+    min-width: 0;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .028);
+    border: 1px solid var(--border);
+  }
+  .mini-label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .mini-label svg { width: 12px; height: 12px; }
+  .mini-label svg.down { color: var(--accent); }
+  .mini-label svg.up { color: #a78bfa; }
+  .mini-value {
+    display: block;
+    margin-top: 3px;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 600;
+    color: #e9f7fb;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .handshake {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-dim);
+    min-width: 0;
+  }
+  .handshake svg { width: 13px; height: 13px; flex: none; color: var(--muted); }
+  .handshake span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .peer-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: auto;
+    padding-top: 2px;
+  }
+  .peer-actions .btn { flex: 1; padding-left: 8px; padding-right: 8px; }
+  .peer-actions .btn-ghost-danger { flex: 0 0 auto; }
+
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-align: center;
+    padding: 58px 24px;
+    border-radius: var(--radius);
+    border: 1px dashed var(--border-strong);
+    background: linear-gradient(160deg, rgba(14, 33, 44, .55), rgba(7, 20, 28, .65));
+  }
+  .empty-icon {
+    width: 64px; height: 64px;
+    display: grid;
+    place-items: center;
+    margin-bottom: 4px;
+    border-radius: 18px;
+    background: linear-gradient(150deg, rgba(34, 211, 238, .16), rgba(8, 145, 178, .08));
+    border: 1px solid rgba(34, 211, 238, .22);
+    color: var(--accent);
+  }
+  .empty-icon svg { width: 28px; height: 28px; }
+  .empty-state h3 { margin: 0; font-size: 17px; font-weight: 650; }
+  .empty-state p {
+    margin: 0 0 8px;
+    max-width: 380px;
+    font-size: 13.5px;
+    color: var(--text-dim);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+
+  /* Skeletons */
+  .skeleton { position: relative; overflow: hidden; background: rgba(255, 255, 255, .05); border-radius: 8px; }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .075), transparent);
+    animation: shimmer 1.5s infinite;
+  }
+  .sk-card { padding: 24px; display: flex; flex-direction: column; min-height: 264px; }
+  .sk-meta-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: auto; padding-top: 22px; }
+  .sk-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .sk-peer { pointer-events: none; }
+  .sk-peer:hover { transform: none; border-color: var(--border); box-shadow: none; }
+  .sk-row { display: flex; align-items: center; gap: 12px; }
+  .sk-stat { pointer-events: none; }
+
+  /* Fatal */
+  .fatal-view { display: grid; place-items: center; padding: 40px 0 20px; }
+  .fatal-card {
+    width: min(440px, 100%);
+    padding: 34px 28px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+  }
+  .fatal-icon {
+    width: 60px; height: 60px;
+    display: grid;
+    place-items: center;
+    border-radius: 17px;
+    background: var(--danger-soft);
+    border: 1px solid rgba(251, 113, 133, .25);
+    color: var(--danger);
+    margin-bottom: 4px;
+  }
+  .fatal-icon svg { width: 26px; height: 26px; }
+  .fatal-card h2 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -.01em; }
+  .fatal-card p {
+    margin: 0 0 10px;
+    color: var(--text-dim);
+    font-size: 13.5px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+
+  /* Dialogs */
+  .modal {
+    width: min(460px, calc(100vw - 28px));
+    max-width: none;
+    max-height: calc(100dvh - 24px);
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 20px;
+    background: transparent;
+    color: var(--text);
+    overflow: visible;
+  }
+  .modal.modal-wide { width: min(580px, calc(100vw - 28px)); }
+  .modal::backdrop {
+    background: rgba(2, 8, 12, .72);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    animation: fadeIn .16s ease-out;
+  }
+  .modal[open] .modal-card { animation: modalIn .18s ease-out; }
+  .modal-card {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 24px);
+    border-radius: 20px;
+    border: 1px solid var(--border-strong);
+    background: linear-gradient(170deg, #0f2633, #091923 70%);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .modal-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    padding: 22px 22px 16px;
+    flex: none;
+  }
+  .modal-head-icon {
+    width: 42px; height: 42px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+  }
+  .modal-head-icon svg { width: 20px; height: 20px; }
+  .modal-head-icon.accent { background: var(--accent-soft); color: var(--accent); }
+  .modal-head-icon.danger { background: var(--danger-soft); color: var(--danger); }
+  .modal-head-text { flex: 1; min-width: 0; padding-top: 1px; }
+  .modal-head-text h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 650;
+    letter-spacing: -.015em;
+    overflow-wrap: anywhere;
+  }
+  .modal-head-text p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .modal-close { margin: -5px -5px 0 0; }
+  .modal-body {
+    padding: 0 22px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .modal-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    padding: 0 22px 22px;
+    flex: none;
+  }
+  .modal-avatar { width: 42px; height: 42px; border-radius: 12px; font-size: 15px; }
+
+  .field { display: flex; flex-direction: column; gap: 7px; }
+  .field label { font-size: 12.5px; font-weight: 600; color: var(--text-dim); }
+  .field input {
+    width: 100%;
+    height: 44px;
+    padding: 0 13px;
+    border-radius: 11px;
+    border: 1px solid var(--border-strong);
+    background: rgba(3, 12, 18, .65);
+    color: var(--text);
+    font-size: 14px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .field input::placeholder { color: var(--muted); }
+  .field input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, .14);
+  }
+  .field input[aria-invalid="true"] { border-color: var(--danger); }
+  .hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .form-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(251, 113, 133, .1);
+    border: 1px solid rgba(251, 113, 133, .28);
+    color: #fecdd3;
+    font-size: 12.5px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .form-error svg { width: 15px; height: 15px; flex: none; margin-top: 1px; color: var(--danger); }
+  .revoke-copy {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--text-dim);
+    overflow-wrap: anywhere;
+  }
+  .revoke-copy strong { color: var(--text); font-weight: 650; }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: rgba(3, 12, 18, .5);
+  }
+  .tab {
+    flex: 1;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 13px;
+    font-weight: 550;
+    cursor: pointer;
+    transition: background .15s, color .15s, box-shadow .15s;
+  }
+  .tab svg { width: 15px; height: 15px; }
+  .tab:hover { color: var(--text); }
+  .tab.is-active {
+    background: rgba(34, 211, 238, .13);
+    color: #a5f3fc;
+    box-shadow: inset 0 0 0 1px rgba(34, 211, 238, .22);
+  }
+  .tab:focus-visible { outline-offset: 1px; }
+  .tab-panel { display: flex; flex-direction: column; gap: 13px; }
+  .panel-state {
+    min-height: 190px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px 16px;
+    border-radius: 14px;
+    border: 1px dashed var(--border);
+    background: rgba(3, 12, 18, .28);
+    color: var(--text-dim);
+    font-size: 13px;
+    text-align: center;
+  }
+  .panel-state .spinner { width: 22px; height: 22px; border-width: 2.5px; color: var(--accent); }
+  .panel-error {
+    border-style: solid;
+    border-color: rgba(251, 113, 133, .25);
+    background: rgba(251, 113, 133, .06);
+    color: #fecdd3;
+  }
+  .panel-error > svg { width: 26px; height: 26px; color: var(--danger); }
+  .panel-error p { margin: 0; max-width: 350px; line-height: 1.5; overflow-wrap: anywhere; }
+  .config-pre {
+    margin: 0;
+    padding: 14px;
+    max-height: 300px;
+    overflow: auto;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: rgba(2, 10, 15, .72);
+    color: #cfe9f2;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.65;
+    white-space: pre;
+    tab-size: 4;
+    -webkit-overflow-scrolling: touch;
+  }
+  .panel-actions { display: flex; gap: 9px; flex-wrap: wrap; }
+  .panel-actions .btn { flex: 1; min-width: 122px; }
+  .qr-view { display: flex; flex-direction: column; align-items: center; gap: 15px; }
+  .qr-frame {
+    width: min(270px, 100%);
+    aspect-ratio: 1;
+    padding: 15px;
+    border-radius: 18px;
+    background: #fff;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 18px 44px -18px rgba(0, 0, 0, .85);
+  }
+  .qr-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+  /* Toasts */
+  .toasts {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 80;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    max-width: min(360px, calc(100vw - 28px));
+    pointer-events: none;
+  }
+  .toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 13px;
+    border-radius: 11px;
+    border: 1px solid var(--border-strong);
+    background: rgba(12, 30, 41, .97);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.4;
+    box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .85);
+    animation: toastIn .2s ease-out;
+    overflow-wrap: anywhere;
+    pointer-events: auto;
+  }
+  .toast svg { width: 15px; height: 15px; flex: none; margin-top: 1px; }
+  .toast-success { border-color: rgba(52, 211, 153, .32); }
+  .toast-success svg { color: var(--ok); }
+  .toast-error { border-color: rgba(251, 113, 133, .35); }
+  .toast-error svg { color: var(--danger); }
+  .toast-info svg { color: var(--accent); }
+  .toast.is-leaving { animation: toastOut .18s ease-in forwards; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes shimmer { 100% { transform: translateX(100%); } }
+  @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+  @keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.82); } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes modalIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes toastOut { to { opacity: 0; transform: translateY(6px); } }
+
+  @media (max-width: 900px) {
+    .overview { grid-template-columns: minmax(0, 1fr); }
+    .interface-card { min-height: 0; }
+    .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .stat-card { padding: 14px; }
+  }
+  @media (max-width: 720px) {
+    .topbar-inner { padding: 12px 16px; gap: 10px; }
+    .page { padding: 20px 16px 52px; }
+    .updated-text { display: none; }
+    .brand-sub { display: none; }
+    .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .section-head { align-items: stretch; }
+    .search-wrap { width: 100%; }
+  }
+  @media (max-width: 560px) {
+    .meta-grid { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+    .interface-card { padding: 19px; gap: 17px; }
+    .peers-grid { grid-template-columns: minmax(0, 1fr); }
+    .peer-card { padding: 15px; }
+    .brand-logo { width: 34px; height: 34px; }
+    .topbar-actions { gap: 6px; }
+    .status-cluster { margin-right: 0; }
+    .modal-head { padding: 19px 17px 14px; gap: 11px; }
+    .modal-body { padding: 0 17px 18px; }
+    .modal-foot { padding: 0 17px 18px; }
+    .toasts { right: 14px; left: 14px; bottom: 14px; align-items: stretch; max-width: none; }
+  }
+  @media (max-width: 390px) {
+    .page { padding-left: 12px; padding-right: 12px; }
+    .topbar-inner { padding-left: 12px; padding-right: 12px; }
+    .add-label { display: none; }
+    .btn-primary.add-btn { width: 38px; padding: 0; }
+    .peer-actions .btn span { font-size: 12px; }
+    .peer-actions .btn { padding-left: 6px; padding-right: 6px; gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#peers">Skip to peers</a>
+<div class="bg-grid" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <svg class="brand-logo" viewBox="0 0 40 40" aria-hidden="true">
+        <defs>
+          <linearGradient id="bwLogoGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop stop-color="#2dd4ee"/>
+            <stop offset="1" stop-color="#0e7490"/>
+          </linearGradient>
+        </defs>
+        <rect width="40" height="40" rx="11" fill="url(#bwLogoGrad)"/>
+        <path d="M9 20h5.4l2.6-6.4 4.3 12.8 2.6-6.4H31" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="31" cy="20" r="1.7" fill="#fff"/>
+      </svg>
+      <div>
+        <div class="brand-name">Bloodwire</div>
+        <div class="brand-sub">Peer control</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <div class="status-cluster">
+        <span id="live-pill" class="live-pill is-connecting">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="live-text">Connecting</span>
+        </span>
+        <span id="updated-text" class="updated-text" aria-live="off"></span>
+      </div>
+      <button id="refresh-btn" class="icon-btn" type="button" aria-label="Refresh dashboard" title="Refresh now">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20v-4h-4"/></svg>
+      </button>
+      <button id="add-btn" class="btn btn-primary add-btn" type="button" aria-label="Add peer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span class="add-label">Add peer</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+  <div id="offline-banner" class="banner" role="status" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+    <span class="banner-text">Live updates paused. <span id="offline-detail">Showing the last known state.</span></span>
+    <button id="offline-retry" class="btn" type="button">Retry now</button>
+  </div>
+
+  <!-- Initial loading -->
+  <div id="loading-view" role="status" aria-label="Loading dashboard">
+    <span class="sr-only">Loading dashboard…</span>
+    <div class="overview" aria-hidden="true">
+      <div class="card sk-card">
+        <div class="skeleton" style="width:110px;height:11px"></div>
+        <div class="skeleton" style="width:220px;max-width:70%;height:30px;margin-top:24px"></div>
+        <div class="skeleton" style="width:100%;height:52px;margin-top:22px;border-radius:12px"></div>
+        <div class="sk-meta-row">
+          <div class="skeleton" style="height:36px"></div>
+          <div class="skeleton" style="height:36px"></div>
+          <div class="skeleton" style="height:36px"></div>
+        </div>
+      </div>
+      <div class="stats-grid" aria-hidden="true">
+        <div class="stat-card sk-stat"><div class="skeleton" style="width:32px;height:32px;border-radius:9px"></div><div><div class="skeleton" style="width:66%;height:22px"></div><div class="skeleton" style="width:44%;height:9px;margin-top:7px"></div></div></div>
+        <div class="stat-card sk-stat"><div class="skeleton" style="width:32px;height:32px;border-radius:9px"></div><div><div class="skeleton" style="width:52%;height:22px"></div><div class="skeleton" style="width:44%;height:9px;margin-top:7px"></div></div></div>
+        <div class="stat-card sk-stat"><div class="skeleton" style="width:32px;height:32px;border-radius:9px"></div><div><div class="skeleton" style="width:72%;height:22px"></div><div class="skeleton" style="width:44%;height:9px;margin-top:7px"></div></div></div>
+        <div class="stat-card sk-stat"><div class="skeleton" style="width:32px;height:32px;border-radius:9px"></div><div><div class="skeleton" style="width:72%;height:22px"></div><div class="skeleton" style="width:44%;height:9px;margin-top:7px"></div></div></div>
+      </div>
+    </div>
+    <div class="sk-head" aria-hidden="true">
+      <div class="skeleton" style="width:150px;height:24px"></div>
+      <div class="skeleton" style="width:240px;max-width:100%;height:38px;border-radius:10px"></div>
+    </div>
+    <div class="peers-grid" aria-hidden="true">
+      <div class="peer-card sk-peer">
+        <div class="sk-row"><div class="skeleton" style="width:44px;height:44px;border-radius:13px;flex:none"></div><div style="flex:1"><div class="skeleton" style="width:58%;height:14px"></div><div class="skeleton" style="width:38%;height:10px;margin-top:8px"></div></div></div>
+        <div class="skeleton" style="height:38px;border-radius:10px"></div>
+        <div style="display:flex;gap:10px"><div class="skeleton" style="flex:1;height:50px;border-radius:10px"></div><div class="skeleton" style="flex:1;height:50px;border-radius:10px"></div></div>
+        <div style="display:flex;gap:7px"><div class="skeleton" style="flex:1;height:32px;border-radius:9px"></div><div class="skeleton" style="flex:1;height:32px;border-radius:9px"></div><div class="skeleton" style="width:84px;height:32px;border-radius:9px"></div></div>
+      </div>
+      <div class="peer-card sk-peer">
+        <div class="sk-row"><div class="skeleton" style="width:44px;height:44px;border-radius:13px;flex:none"></div><div style="flex:1"><div class="skeleton" style="width:46%;height:14px"></div><div class="skeleton" style="width:34%;height:10px;margin-top:8px"></div></div></div>
+        <div class="skeleton" style="height:38px;border-radius:10px"></div>
+        <div style="display:flex;gap:10px"><div class="skeleton" style="flex:1;height:50px;border-radius:10px"></div><div class="skeleton" style="flex:1;height:50px;border-radius:10px"></div></div>
+        <div style="display:flex;gap:7px"><div class="skeleton" style="flex:1;height:32px;border-radius:9px"></div><div class="skeleton" style="flex:1;height:32px;border-radius:9px"></div><div class="skeleton" style="width:84px;height:32px;border-radius:9px"></div></div>
+      </div>
+      <div class="peer-card sk-peer">
+        <div class="sk-row"><div class="skeleton" style="width:44px;height:44px;border-radius:13px;flex:none"></div><div style="flex:1"><div class="skeleton" style="width:62%;height:14px"></div><div class="skeleton" style="width:36%;height:10px;margin-top:8px"></div></div></div>
+        <div class="skeleton" style="height:38px;border-radius:10px"></div>
+        <div style="display:flex;gap:10px"><div class="skeleton" style="flex:1;height:50px;border-radius:10px"></div><div class="skeleton" style="flex:1;height:50px;border-radius:10px"></div></div>
+        <div style="display:flex;gap:7px"><div class="skeleton" style="flex:1;height:32px;border-radius:9px"></div><div class="skeleton" style="flex:1;height:32px;border-radius:9px"></div><div class="skeleton" style="width:84px;height:32px;border-radius:9px"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fatal error -->
+  <div id="fatal-view" class="fatal-view" hidden>
+    <div class="fatal-card card">
+      <div class="fatal-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+      </div>
+      <h2>Can’t reach Bloodwire</h2>
+      <p id="fatal-message">Unable to load dashboard data.</p>
+      <button id="fatal-retry" class="btn btn-primary" type="button">Try again</button>
+    </div>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="dashboard-view" hidden>
+    <section class="overview" aria-label="Interface overview">
+      <div class="card interface-card">
+        <div class="iface-head">
+          <div class="card-eyebrow">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v6c0 4.4 3.2 7.7 7.5 9 4.3-1.3 7.5-4.6 7.5-9V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg>
+            Interface
+          </div>
+          <span class="chip">WireGuard</span>
+        </div>
+        <div class="address-block">
+          <div class="micro-label">Address</div>
+          <div class="address-row">
+            <div id="iface-address" class="address-value">—</div>
+            <button id="copy-address" class="icon-btn" type="button" aria-label="Copy interface address" title="Copy address">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="address-block">
+          <div class="micro-label">Public key</div>
+          <div class="key-box">
+            <code id="iface-key" class="key-code">—</code>
+            <button id="copy-key" class="icon-btn icon-btn-sm" type="button" aria-label="Copy interface public key" title="Copy public key">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="meta-grid">
+          <div class="meta-item">
+            <div class="micro-label">Endpoint</div>
+            <div class="meta-value-row">
+              <span id="iface-endpoint" class="meta-value">—</span>
+              <button id="copy-endpoint" class="icon-btn icon-btn-sm" type="button" aria-label="Copy endpoint" title="Copy endpoint">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="meta-item">
+            <div class="micro-label">DNS</div>
+            <div class="meta-value-row">
+              <span id="iface-dns" class="meta-value">—</span>
+              <button id="copy-dns" class="icon-btn icon-btn-sm" type="button" aria-label="Copy DNS" title="Copy DNS">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="meta-item">
+            <div class="micro-label" id="iface-allowed-label">Allowed IPs</div>
+            <div class="meta-value-row">
+              <span id="iface-allowed" class="meta-value">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-grid" aria-label="Peer statistics">
+        <div class="stat-card">
+          <div class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <div>
+            <div id="summary-peers" class="stat-value">0</div>
+            <div class="stat-label">Peers</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          </div>
+          <div>
+            <div id="summary-active" class="stat-value">0</div>
+            <div class="stat-label">Active now</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16"/><path d="m6 14 6 6 6-6"/></svg>
+          </div>
+          <div>
+            <div id="summary-rx" class="stat-value" title="Total bytes received">0 B</div>
+            <div class="stat-label">Received</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4"/><path d="m6 10 6-6 6 6"/></svg>
+          </div>
+          <div>
+            <div id="summary-tx" class="stat-value" title="Total bytes sent">0 B</div>
+            <div class="stat-label">Sent</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="peers" class="peers-section" aria-labelledby="peers-title">
+      <div class="section-head">
+        <div>
+          <div class="section-title-row">
+            <h2 id="peers-title">Peers</h2>
+            <span id="peer-count" class="count-badge" aria-label="Peer count">0</span>
+          </div>
+          <p class="section-sub">Devices allowed to connect through this interface.</p>
+        </div>
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="peer-filter" class="search-input" type="search" placeholder="Search peers…" aria-label="Filter peers" autocomplete="off" spellcheck="false">
+          <button id="filter-clear" class="filter-clear" type="button" aria-label="Clear search" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="peers-grid" class="peers-grid"></div>
+
+      <div id="peers-empty" class="empty-state" hidden>
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+        </div>
+        <h3 id="empty-title">No peers yet</h3>
+        <p id="empty-desc">Add your first peer to generate its WireGuard configuration and QR code.</p>
+        <button id="empty-action" class="btn btn-primary" type="button" data-mode="add">Add peer</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- Add peer dialog -->
+<dialog id="add-dialog" class="modal" aria-labelledby="add-title">
+  <form id="add-form" class="modal-card" novalidate>
+    <div class="modal-head">
+      <div class="modal-head-icon accent" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+      </div>
+      <div class="modal-head-text">
+        <h2 id="add-title">Add peer</h2>
+        <p>Register a new device on this WireGuard interface.</p>
+      </div>
+      <button type="button" class="icon-btn modal-close" data-close aria-label="Close dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label for="peer-name-input">Peer name</label>
+        <input id="peer-name-input" name="name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="48" pattern="[A-Za-z0-9._\-]+" placeholder="e.g. laptop-alice" required aria-describedby="peer-name-hint add-error" autofocus>
+        <p id="peer-name-hint" class="hint">Use up to 48 letters, numbers, dots, underscores or hyphens.</p>
+      </div>
+      <div id="add-error" class="form-error" role="alert" hidden></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" id="add-submit" class="btn btn-primary">Add peer</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="routes-dialog" class="modal" aria-labelledby="routes-title">
+  <form id="routes-form" class="modal-card">
+    <div class="modal-head">
+      <div class="modal-head-text">
+        <h2 id="routes-title">Routes and DNS</h2>
+        <p id="routes-name"></p>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label for="routes-networks">Allowed IPs</label>
+        <input id="routes-networks" type="text" autocomplete="off" spellcheck="false" maxlength="512">
+        <p class="hint">Separate IPv4 or IPv6 networks with commas. Leave blank to inherit the server defaults.</p>
+      </div>
+      <div class="field" style="margin-top:18px">
+        <label for="routes-dns">DNS servers</label>
+        <input id="routes-dns" type="text" autocomplete="off" spellcheck="false" maxlength="160">
+        <p class="hint">Leave blank to inherit DNS or enter a dash to omit it.</p>
+      </div>
+      <p class="hint" style="margin-top:18px">These routes affect the client only. Reinstall the updated configuration on the device after saving.</p>
+      <div id="routes-error" class="form-error" role="alert" hidden></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button id="routes-save" type="submit" class="btn btn-primary">Save changes</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Revoke dialog -->
+<dialog id="revoke-dialog" class="modal" aria-labelledby="revoke-title">
+  <form id="revoke-form" class="modal-card" novalidate>
+    <div class="modal-head">
+      <div class="modal-head-icon danger" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+      </div>
+      <div class="modal-head-text">
+        <h2 id="revoke-title">Revoke peer?</h2>
+        <p>This action takes effect immediately.</p>
+      </div>
+      <button type="button" class="icon-btn modal-close" data-close aria-label="Close dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="revoke-copy">Revoke access for <strong id="revoke-name"></strong>? Its keys will no longer be accepted and existing sessions will stop working.</p>
+      <div id="revoke-error" class="form-error" role="alert" hidden></div>
+    </div>
+    <div class="modal-foot">
+      <button id="revoke-cancel" type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" id="revoke-submit" class="btn btn-danger">Revoke peer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Peer config / QR dialog -->
+<dialog id="peer-dialog" class="modal modal-wide" aria-labelledby="peer-modal-title">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div class="avatar modal-avatar" id="peer-modal-avatar" aria-hidden="true"><span></span></div>
+      <div class="modal-head-text">
+        <h2 id="peer-modal-title">Peer</h2>
+        <p id="peer-modal-subtitle"></p>
+      </div>
+      <button type="button" class="icon-btn modal-close" data-close aria-label="Close dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="tabs" role="tablist" aria-label="Peer sharing options">
+        <button type="button" class="tab is-active" role="tab" id="tab-config" aria-controls="config-panel" aria-selected="true" data-tab="config">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>
+          Config
+        </button>
+        <button type="button" class="tab" role="tab" id="tab-qr" aria-controls="qr-panel" aria-selected="false" tabindex="-1" data-tab="qr">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M17 20h4v-3"/></svg>
+          QR code
+        </button>
+      </div>
+
+      <div id="config-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-config">
+        <div id="config-loading" class="panel-state">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Fetching configuration…</span>
+        </div>
+        <div id="config-error" class="panel-state panel-error" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+          <p id="config-error-text"></p>
+          <button id="config-retry" class="btn btn-sm" type="button">Try again</button>
+        </div>
+        <pre id="config-view" class="config-pre" tabindex="0" hidden></pre>
+        <div id="config-actions" class="panel-actions" hidden>
+          <button id="copy-config" class="btn btn-sm" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+            Copy config
+          </button>
+          <button id="download-config" class="btn btn-sm" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+            Download .conf
+          </button>
+        </div>
+      </div>
+
+      <div id="qr-panel" class="tab-panel" role="tabpanel" aria-labelledby="tab-qr" hidden>
+        <div id="qr-loading" class="panel-state">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Generating QR code…</span>
+        </div>
+        <div id="qr-error" class="panel-state panel-error" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+          <p id="qr-error-text"></p>
+          <button id="qr-retry" class="btn btn-sm" type="button">Try again</button>
+        </div>
+        <div id="qr-view" class="qr-view" hidden>
+          <div class="qr-frame">
+            <img id="qr-img" alt="QR code for peer configuration">
+          </div>
+          <div class="panel-actions">
+            <a id="qr-download" class="btn btn-sm" download>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+              Download SVG
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var POLL_MS = 5000;
+  var ONLINE_SECONDS = 180;
+  var IDLE_SECONDS = 900;
+  var AVATAR_GRADIENTS = [
+    "linear-gradient(135deg,#0e7490,#22d3ee)",
+    "linear-gradient(135deg,#4338ca,#818cf8)",
+    "linear-gradient(135deg,#047857,#34d399)",
+    "linear-gradient(135deg,#b45309,#fbbf24)",
+    "linear-gradient(135deg,#be123c,#fb7185)",
+    "linear-gradient(135deg,#6d28d9,#c084fc)",
+    "linear-gradient(135deg,#1d4ed8,#60a5fa)"
+  ];
+
+  var ICONS = {
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    down: '<svg class="down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg>',
+    up: '<svg class="up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>',
+    file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>',
+    qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M17 20h4v-3"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>',
+    alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>',
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>'
+  };
+
+  var state = {
+    data: null,
+    filter: "",
+    lastUpdated: null,
+    lastUpdatedAt: 0,
+    fetching: false,
+    reloadQueued: false,
+    hasLoadedOnce: false,
+    error: null,
+    adding: false,
+    revoking: false,
+    pendingRevokeName: null,
+    initialHistory: ""
+  };
+
+  var peerModal = {
+    peer: null,
+    tab: null,
+    token: 0,
+    configLoaded: false,
+    configLoading: false,
+    configText: "",
+    qrLoaded: false,
+    qrLoading: false,
+    qrUrl: null
+  };
+
+  var els = {
+    livePill: document.getElementById("live-pill"),
+    liveText: document.getElementById("live-text"),
+    updatedText: document.getElementById("updated-text"),
+    refreshBtn: document.getElementById("refresh-btn"),
+    addBtn: document.getElementById("add-btn"),
+    offlineBanner: document.getElementById("offline-banner"),
+    offlineDetail: document.getElementById("offline-detail"),
+    offlineRetry: document.getElementById("offline-retry"),
+    loadingView: document.getElementById("loading-view"),
+    fatalView: document.getElementById("fatal-view"),
+    fatalMessage: document.getElementById("fatal-message"),
+    fatalRetry: document.getElementById("fatal-retry"),
+    dashboardView: document.getElementById("dashboard-view"),
+    ifaceAddress: document.getElementById("iface-address"),
+    ifaceKey: document.getElementById("iface-key"),
+    ifaceEndpoint: document.getElementById("iface-endpoint"),
+    ifaceDns: document.getElementById("iface-dns"),
+    ifaceAllowed: document.getElementById("iface-allowed"),
+    ifaceAllowedLabel: document.getElementById("iface-allowed-label"),
+    copyAddress: document.getElementById("copy-address"),
+    copyKey: document.getElementById("copy-key"),
+    copyEndpoint: document.getElementById("copy-endpoint"),
+    copyDns: document.getElementById("copy-dns"),
+    summaryPeers: document.getElementById("summary-peers"),
+    summaryActive: document.getElementById("summary-active"),
+    summaryRx: document.getElementById("summary-rx"),
+    summaryTx: document.getElementById("summary-tx"),
+    peerCount: document.getElementById("peer-count"),
+    peerFilter: document.getElementById("peer-filter"),
+    filterClear: document.getElementById("filter-clear"),
+    peersGrid: document.getElementById("peers-grid"),
+    peersEmpty: document.getElementById("peers-empty"),
+    emptyTitle: document.getElementById("empty-title"),
+    emptyDesc: document.getElementById("empty-desc"),
+    emptyAction: document.getElementById("empty-action"),
+    addDialog: document.getElementById("add-dialog"),
+    addForm: document.getElementById("add-form"),
+    peerNameInput: document.getElementById("peer-name-input"),
+    addError: document.getElementById("add-error"),
+    addSubmit: document.getElementById("add-submit"),
+    revokeDialog: document.getElementById("revoke-dialog"),
+    revokeForm: document.getElementById("revoke-form"),
+    revokeName: document.getElementById("revoke-name"),
+    revokeError: document.getElementById("revoke-error"),
+    revokeSubmit: document.getElementById("revoke-submit"),
+    revokeCancel: document.getElementById("revoke-cancel"),
+    peerDialog: document.getElementById("peer-dialog"),
+    peerModalAvatar: document.getElementById("peer-modal-avatar"),
+    peerModalTitle: document.getElementById("peer-modal-title"),
+    peerModalSubtitle: document.getElementById("peer-modal-subtitle"),
+    tabConfig: document.getElementById("tab-config"),
+    tabQr: document.getElementById("tab-qr"),
+    configPanel: document.getElementById("config-panel"),
+    configLoading: document.getElementById("config-loading"),
+    configError: document.getElementById("config-error"),
+    configErrorText: document.getElementById("config-error-text"),
+    configRetry: document.getElementById("config-retry"),
+    configView: document.getElementById("config-view"),
+    configActions: document.getElementById("config-actions"),
+    copyConfig: document.getElementById("copy-config"),
+    downloadConfig: document.getElementById("download-config"),
+    qrPanel: document.getElementById("qr-panel"),
+    qrLoading: document.getElementById("qr-loading"),
+    qrError: document.getElementById("qr-error"),
+    qrErrorText: document.getElementById("qr-error-text"),
+    qrRetry: document.getElementById("qr-retry"),
+    qrView: document.getElementById("qr-view"),
+    qrImg: document.getElementById("qr-img"),
+    qrDownload: document.getElementById("qr-download"),
+    toasts: document.getElementById("toasts")
+  };
+
+  /* ---------- Utilities ---------- */
+
+  function toText(value, fallback) {
+    if (value === null || value === undefined) return fallback;
+    if (typeof value === "string") return value;
+    if (typeof value === "number" || typeof value === "boolean") return String(value);
+    return fallback;
+  }
+
+  function toNumber(value) {
+    var n = Number(value);
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function normalizeData(raw) {
+    var source = raw && typeof raw === "object" ? raw : {};
+    var peers = [];
+    if (Array.isArray(source.peers)) {
+      source.peers.forEach(function (p) {
+        if (!p || typeof p !== "object") return;
+        var name = toText(p.name, "").trim() || "Unnamed peer";
+        peers.push({
+          name: name,
+          address: toText(p.address, "").trim(),
+          publicKey: toText(p.publicKey, "").trim(),
+          rx: toNumber(p.rx),
+          tx: toNumber(p.tx),
+          enabled: p.enabled !== false,
+          handshake: toNumber(p.handshake)
+        });
+      });
+    }
+    return {
+      address: toText(source.address, "").trim(),
+      endpoint: toText(source.endpoint, "").trim(),
+      dns: toText(source.dns, "").trim(),
+      allowed: source.allowed,
+      publicKey: toText(source.publicKey, "").trim(),
+      peers: peers
+    };
+  }
+
+  function formatAllowed(value) {
+    if (value === null || value === undefined || value === "") return "—";
+    if (Array.isArray(value)) {
+      if (!value.length) return "—";
+      return value.map(function (item) {
+        if (typeof item === "string") return item;
+        if (item === null || item === undefined) return "";
+        if (typeof item === "object") {
+          try { return JSON.stringify(item); } catch (e) { return String(item); }
+        }
+        return String(item);
+      }).filter(Boolean).join(", ") || "—";
+    }
+    if (typeof value === "object") {
+      try { return JSON.stringify(value); } catch (e) { return String(value); }
+    }
+    return String(value);
+  }
+
+  function formatBytes(value) {
+    var n = Number(value);
+    if (!isFinite(n) || n <= 0) return "0 B";
+    if (n < 1024) return Math.round(n) + " B";
+    var units = ["KiB", "MiB", "GiB", "TiB", "PiB"];
+    var i = -1;
+    do { n /= 1024; i++; } while (n >= 1024 && i < units.length - 1);
+    var digits = n >= 100 ? 0 : n >= 10 ? 1 : 2;
+    return n.toFixed(digits) + " " + units[i];
+  }
+
+  function handshakeInfo(value) {
+    var ts = Number(value);
+    if (!isFinite(ts) || ts <= 0) {
+      return { label: "Never", status: "Never", cls: "never", abs: "No handshake recorded" };
+    }
+    if (ts > 1e12) ts = ts / 1000; /* tolerate millisecond timestamps */
+    var now = Date.now() / 1000;
+    var diff = Math.max(0, now - ts);
+    var label;
+    if (diff < 5) label = "just now";
+    else if (diff < 60) label = Math.floor(diff) + "s ago";
+    else if (diff < 3600) label = Math.floor(diff / 60) + "m ago";
+    else if (diff < 86400) label = Math.floor(diff / 3600) + "h ago";
+    else label = Math.floor(diff / 86400) + "d ago";
+
+    var status, cls;
+    if (diff < ONLINE_SECONDS) { status = "Online"; cls = "online"; }
+    else if (diff < IDLE_SECONDS) { status = "Idle"; cls = "idle"; }
+    else { status = "Stale"; cls = "stale"; }
+
+    var abs = "No handshake recorded";
+    try { abs = "Last handshake: " + new Date(ts * 1000).toLocaleString(); } catch (e) {}
+    return { label: label, status: status, cls: cls, abs: abs };
+  }
+
+  function isActive(peer) {
+    var ts = Number(peer.handshake);
+    if (!isFinite(ts) || ts <= 0) return false;
+    if (ts > 1e12) ts = ts / 1000;
+    var diff = Date.now() / 1000 - ts;
+    return diff >= 0 && diff < ONLINE_SECONDS;
+  }
+
+  function initialsOf(name) {
+    var parts = String(name).trim().split(/[\s._-]+/).filter(Boolean);
+    if (!parts.length) return "?";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
+  }
+
+  function gradientFor(name) {
+    var hash = 0;
+    var s = String(name);
+    for (var i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
+    return AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length];
+  }
+
+  function safeFilename(name) {
+    var s = String(name || "").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+    return s || "peer";
+  }
+
+  function peerKey(peer, index) {
+    return index + "|" + peer.name + "|" + peer.publicKey;
+  }
+
+  function setText(el, text, empty) {
+    el.textContent = text;
+    if (el.classList) el.classList.toggle("is-empty", Boolean(empty));
+  }
+
+  /* ---------- Toasts ---------- */
+
+  function toast(message, type) {
+    type = type || "info";
+    var icon = type === "success" ? ICONS.check : type === "error" ? ICONS.alert : ICONS.info;
+    var el = document.createElement("div");
+    el.className = "toast toast-" + type;
+    el.setAttribute("role", type === "error" ? "alert" : "status");
+    el.innerHTML = icon;
+    var span = document.createElement("span");
+    span.textContent = message;
+    el.appendChild(span);
+    while (els.toasts.children.length >= 4) {
+      els.toasts.removeChild(els.toasts.firstElementChild);
+    }
+    els.toasts.appendChild(el);
+    var lifetime = type === "error" ? 5200 : 3400;
+    var timer = window.setTimeout(function () {
+      el.classList.add("is-leaving");
+      window.setTimeout(function () {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, 190);
+    }, lifetime);
+    el.addEventListener("mouseenter", function () { window.clearTimeout(timer); });
+    el.addEventListener("mouseleave", function () {
+      timer = window.setTimeout(function () {
+        el.classList.add("is-leaving");
+        window.setTimeout(function () {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 190);
+      }, 1200);
+    });
+  }
+
+  /* ---------- Clipboard / download ---------- */
+
+  async function copyText(text, successMessage) {
+    if (!text) return;
+    var ok = false;
+    var previousFocus = document.activeElement;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch (e) { ok = false; }
+    if (!ok) {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "-1000px";
+        ta.style.left = "-1000px";
+        ta.style.opacity = "0";
+        var host = document.querySelector("dialog[open]") || document.body;
+        host.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, ta.value.length);
+        ok = document.execCommand("copy");
+        ta.remove();
+        if (previousFocus && typeof previousFocus.focus === "function") {
+          try { previousFocus.focus(); } catch (e) {}
+        }
+      } catch (e) { ok = false; }
+    }
+    if (ok) toast(successMessage || "Copied to clipboard", "success");
+    else toast("Could not copy automatically — select the text and copy it manually.", "error");
+  }
+
+  function downloadBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.rel = "noopener";
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 2500);
+  }
+
+  /* ---------- Networking ---------- */
+
+  async function fetchWithTimeout(url, options, timeoutMs) {
+    var controller = new AbortController();
+    var timer = window.setTimeout(function () { controller.abort(); }, timeoutMs);
+    var opts = Object.assign({}, options, { signal: controller.signal });
+    try {
+      return await fetch(url, opts);
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        var timeoutErr = new Error("The request timed out.");
+        timeoutErr.isTimeout = true;
+        throw timeoutErr;
+      }
+      throw new Error("Network error — could not reach the server.");
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
+  async function readError(res, fallback) {
+    var text = "";
+    try { text = (await res.text()).trim(); } catch (e) {}
+    if (text) {
+      try {
+        var parsed = JSON.parse(text);
+        if (parsed && typeof parsed.error === "string" && parsed.error.trim()) text = parsed.error.trim();
+        else if (parsed && typeof parsed.message === "string" && parsed.message.trim()) text = parsed.message.trim();
+      } catch (e) {}
+      if (/^</.test(text)) text = "";
+    }
+    if (text) return text.slice(0, 260);
+    var base = fallback || "Request failed";
+    if (res.status === 401) return "Unauthorized — sign in and try again (HTTP 401).";
+    if (res.status === 403) return base + " — the request was rejected (HTTP 403).";
+    if (res.status === 404) return base + " — the endpoint was not found (HTTP 404).";
+    if (res.status >= 500) return base + " — server error (HTTP " + res.status + ").";
+    return res.status ? base + " (HTTP " + res.status + ")." : base + ".";
+  }
+
+  function postAction(path, body) {
+    return fetchWithTimeout(path, {
+      method: "POST",
+      headers: {
+        "X-Bloodwire": "1",
+        "Content-Type": "text/plain;charset=UTF-8"
+      },
+      body: body,
+      cache: "no-store",
+      credentials: "same-origin"
+    }, 20000);
+  }
+
+  async function loadData(options) {
+    options = options || {};
+    var manual = Boolean(options.manual);
+    if (state.fetching) {
+      if (manual) state.reloadQueued = true;
+      return;
+    }
+    state.fetching = true;
+    if (manual) {
+      els.refreshBtn.disabled = true;
+      els.refreshBtn.classList.add("is-spinning");
+      if (state.data) setLiveState("loading");
+    }
+    try {
+      var res = await fetchWithTimeout("/api", {
+        method: "GET",
+        headers: { "Accept": "application/json" },
+        cache: "no-store",
+        credentials: "same-origin"
+      }, 12000);
+      if (!res.ok) throw new Error(await readError(res, "Could not load dashboard data"));
+      var raw;
+      try { raw = await res.json(); }
+      catch (e) { throw new Error("The server returned an invalid response."); }
+
+      var recovered = Boolean(state.error);
+      state.data = normalizeData(raw);
+      state.lastUpdated = Date.now();
+      state.lastUpdatedAt = Date.now();
+      state.error = null;
+
+      els.loadingView.hidden = true;
+      els.fatalView.hidden = true;
+      els.offlineBanner.hidden = true;
+      els.dashboardView.hidden = false;
+
+      renderDashboard();
+      updateUpdatedText();
+      setLiveState("live");
+      if (recovered && state.hasLoadedOnce) toast("Connection restored", "success");
+      state.hasLoadedOnce = true;
+    } catch (err) {
+      var message = (err && err.message) || "Unable to reach the server.";
+      state.error = message;
+      if (!state.data) {
+        els.loadingView.hidden = true;
+        els.dashboardView.hidden = true;
+        els.fatalView.hidden = false;
+        els.fatalMessage.textContent = message;
+        setLiveState("error");
+      } else {
+        els.offlineDetail.textContent = message;
+        els.offlineBanner.hidden = false;
+        setLiveState("error");
+        updateUpdatedText();
+      }
+    } finally {
+      state.fetching = false;
+      if (manual) {
+        els.refreshBtn.disabled = false;
+        els.refreshBtn.classList.remove("is-spinning");
+      }
+      if (state.reloadQueued) {
+        state.reloadQueued = false;
+        loadData({ manual: true });
+      }
+    }
+  }
+
+  function setLiveState(mode) {
+    els.livePill.className = "live-pill is-" + mode;
+    els.liveText.textContent =
+      mode === "live" ? "Live" :
+      mode === "loading" ? "Updating" :
+      mode === "error" ? "Offline" :
+      "Connecting";
+  }
+
+  function updateUpdatedText() {
+    if (!state.lastUpdated) {
+      els.updatedText.textContent = "";
+      return;
+    }
+    var s = Math.max(0, Math.floor((Date.now() - state.lastUpdated) / 1000));
+    var label;
+    if (s < 2) label = "Updated just now";
+    else if (s < 60) label = "Updated " + s + "s ago";
+    else if (s < 3600) label = "Updated " + Math.floor(s / 60) + "m ago";
+    else label = "Updated " + Math.floor(s / 3600) + "h ago";
+    if (state.error) label = label.replace("Updated", "Last updated");
+    els.updatedText.textContent = label;
+  }
+
+  /* ---------- Dashboard rendering ---------- */
+
+  function renderDashboard() {
+    if (!state.data) return;
+    var data = state.data;
+
+    setText(els.ifaceAddress, data.address.split(",").join(", ") || "Not assigned", !data.address);
+    setText(els.ifaceKey, data.publicKey || "Not available", !data.publicKey);
+    els.ifaceKey.title = data.publicKey || "";
+    setText(els.ifaceEndpoint, data.endpoint || "Not set", !data.endpoint);
+    setText(els.ifaceDns, data.dns || "Not set", !data.dns);
+    els.ifaceAllowedLabel.textContent = typeof data.allowed === "number" ? "Allowed peers" : "Allowed IPs";
+    var allowedText = formatAllowed(data.allowed);
+    setText(els.ifaceAllowed, allowedText, allowedText === "—");
+    els.ifaceAllowed.title = allowedText;
+
+    els.copyAddress.disabled = !data.address;
+    els.copyKey.disabled = !data.publicKey;
+    els.copyEndpoint.disabled = !data.endpoint;
+    els.copyDns.disabled = !data.dns;
+
+    updateSummary();
+    renderPeers();
+  }
+
+  function updateSummary() {
+    if (!state.data) return;
+    var peers = state.data.peers;
+    var active = 0;
+    var totalRx = 0;
+    var totalTx = 0;
+    peers.forEach(function (peer) {
+      if (isActive(peer)) active++;
+      totalRx += peer.rx;
+      totalTx += peer.tx;
+    });
+    els.summaryPeers.textContent = String(peers.length);
+    els.summaryActive.textContent = String(active);
+    els.summaryRx.textContent = formatBytes(totalRx);
+    els.summaryTx.textContent = formatBytes(totalTx);
+    els.summaryRx.title = Math.round(totalRx).toLocaleString() + " bytes received";
+    els.summaryTx.title = Math.round(totalTx).toLocaleString() + " bytes sent";
+    els.peerCount.textContent = String(peers.length);
+  }
+
+  function peerMatches(peer, query) {
+    if (!query) return true;
+    return peer.name.toLowerCase().indexOf(query) !== -1 ||
+      peer.address.toLowerCase().indexOf(query) !== -1 ||
+      peer.publicKey.toLowerCase().indexOf(query) !== -1;
+  }
+
+  function renderPeers() {
+    if (!state.data) return;
+    var peers = state.data.peers;
+    var query = state.filter.trim().toLowerCase();
+    var entries = [];
+    peers.forEach(function (peer, index) {
+      if (peerMatches(peer, query)) entries.push({ peer: peer, index: index });
+    });
+
+    if (!entries.length) {
+      while (els.peersGrid.firstChild) els.peersGrid.removeChild(els.peersGrid.firstChild);
+      els.peersGrid.hidden = true;
+      els.peersEmpty.hidden = false;
+      if (!peers.length) {
+        els.emptyTitle.textContent = "No peers yet";
+        els.emptyDesc.textContent = "Add your first peer to generate its WireGuard configuration and QR code.";
+        els.emptyAction.textContent = "Add peer";
+        els.emptyAction.dataset.mode = "add";
+      } else {
+        els.emptyTitle.textContent = "No matching peers";
+        els.emptyDesc.textContent = "No peers match “" + state.filter.trim() + "”. Try a different name, address, or key.";
+        els.emptyAction.textContent = "Clear search";
+        els.emptyAction.dataset.mode = "clear";
+      }
+      return;
+    }
+
+    els.peersEmpty.hidden = true;
+    els.peersGrid.hidden = false;
+
+    var existing = new Map();
+    Array.prototype.forEach.call(els.peersGrid.children, function (child) {
+      if (child.classList && child.classList.contains("peer-card")) {
+        existing.set(child.dataset.key, child);
+      }
+    });
+
+    var seen = new Set();
+    entries.forEach(function (entry, position) {
+      var key = peerKey(entry.peer, entry.index);
+      var card = existing.get(key);
+      if (!card) {
+        card = createPeerCard(entry.peer, key);
+      } else {
+        updatePeerCard(card, entry.peer);
+      }
+      updatePeerDynamic(card, entry.peer);
+      seen.add(key);
+      var current = els.peersGrid.children[position];
+      if (current !== card) els.peersGrid.insertBefore(card, current || null);
+    });
+
+    Array.prototype.slice.call(els.peersGrid.children).forEach(function (child) {
+      if (!child.dataset || !seen.has(child.dataset.key)) els.peersGrid.removeChild(child);
+    });
+  }
+
+  function createPeerCard(peer, key) {
+    var card = document.createElement("article");
+    card.className = "peer-card";
+    card.dataset.key = key;
+    card.innerHTML =
+      '<div class="peer-top">' +
+        '<div class="avatar" aria-hidden="true"><span></span></div>' +
+        '<div class="peer-id">' +
+          '<div class="peer-name"></div>' +
+          '<button type="button" class="peer-address" data-action="copy-address" title="Copy address">' +
+            '<span></span>' + ICONS.copy +
+          '</button>' +
+        '</div>' +
+        '<span class="status-pill is-never" data-role="status"><span class="dot"></span><span class="status-text"></span></span>' +
+      '</div>' +
+      '<div class="peer-key-row">' +
+        '<code class="peer-key"></code>' +
+        '<button type="button" class="icon-btn icon-btn-sm" data-action="copy-key" aria-label="Copy public key" title="Copy public key">' + ICONS.copy + '</button>' +
+      '</div>' +
+      '<div class="peer-stats">' +
+        '<div class="mini-stat">' +
+          '<span class="mini-label">' + ICONS.down + 'Received</span>' +
+          '<span class="mini-value" data-role="rx"></span>' +
+        '</div>' +
+        '<div class="mini-stat">' +
+          '<span class="mini-label">' + ICONS.up + 'Sent</span>' +
+          '<span class="mini-value" data-role="tx"></span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="peer-foot" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
+        '<button type="button" class="btn btn-sm" data-action="routes" style="margin-left:auto;order:2">Routes</button>' +
+        '<button type="button" class="btn btn-sm" data-action="toggle" style="order:3"></button>' +
+        '<span class="handshake" data-role="handshake">' + ICONS.clock + '<span></span></span>' +
+      '</div>' +
+      '<div class="peer-actions">' +
+        '<button type="button" class="btn btn-sm" data-action="config">' + ICONS.file + '<span>Config</span></button>' +
+        '<button type="button" class="btn btn-sm" data-action="qr">' + ICONS.qr + '<span>QR code</span></button>' +
+        '<button type="button" class="btn btn-sm btn-ghost-danger" data-action="revoke" aria-label="Revoke peer">' + ICONS.trash + '<span>Revoke</span></button>' +
+      '</div>';
+
+    updatePeerCard(card, peer);
+    return card;
+  }
+
+  function updatePeerCard(card, peer) {
+    var avatar = card.querySelector(".avatar");
+    avatar.style.background = gradientFor(peer.name);
+    avatar.firstElementChild.textContent = initialsOf(peer.name);
+
+    var nameEl = card.querySelector(".peer-name");
+    nameEl.textContent = peer.name;
+    nameEl.title = peer.name;
+
+    var addrBtn = card.querySelector('[data-action="copy-address"]');
+    addrBtn.querySelector("span").textContent = peer.address.split(",").join("\n") || "No address";
+    addrBtn.title = peer.address ? "Copy address" : "No address";
+    addrBtn.disabled = !peer.address;
+
+    var keyEl = card.querySelector(".peer-key");
+    keyEl.textContent = peer.publicKey || "No public key";
+    keyEl.title = peer.publicKey || "";
+    keyEl.classList.toggle("is-empty", !peer.publicKey);
+    var copyKeyBtn = card.querySelector('[data-action="copy-key"]');
+    copyKeyBtn.disabled = !peer.publicKey;
+
+    var rxEl = card.querySelector('[data-role="rx"]');
+    rxEl.textContent = formatBytes(peer.rx);
+    rxEl.title = Math.round(peer.rx).toLocaleString() + " bytes received";
+    var txEl = card.querySelector('[data-role="tx"]');
+    txEl.textContent = formatBytes(peer.tx);
+    txEl.title = Math.round(peer.tx).toLocaleString() + " bytes sent";
+  }
+
+  function updatePeerDynamic(card, peer) {
+    var info = handshakeInfo(peer.handshake);
+    var pill = card.querySelector('[data-role="status"]');
+    if (!peer.enabled) info.status = "Paused";
+    card.querySelector('[data-action="toggle"]').textContent = peer.enabled ? "Pause" : "Resume";
+    card.querySelector('[data-action="config"]').disabled = !peer.enabled;
+    card.querySelector('[data-action="qr"]').disabled = !peer.enabled;
+    pill.className = "status-pill is-" + info.cls;
+    pill.querySelector(".status-text").textContent = info.status;
+    var hs = card.querySelector('[data-role="handshake"]');
+    hs.title = info.abs;
+    hs.querySelector("span").textContent = info.label === "Never" ? "No handshake yet" : "Handshake " + info.label;
+  }
+
+  /* ---------- Peer actions ---------- */
+
+  function findPeerByKey(key) {
+    if (!state.data || !key) return null;
+    var idx = Number(key.split("|")[0]);
+    var peer = state.data.peers[idx];
+    if (!peer) return null;
+    if (peerKey(peer, idx) !== key) return null;
+    return peer;
+  }
+
+  els.peersGrid.addEventListener("click", async function (event) {
+    var btn = event.target.closest("button[data-action]");
+    if (!btn || btn.disabled) return;
+    var card = btn.closest(".peer-card");
+    if (!card) return;
+    var peer = findPeerByKey(card.dataset.key);
+    if (!peer) return;
+    var action = btn.dataset.action;
+    if (action === "copy-address") {
+      if (peer.address) copyText(peer.address, "Address copied");
+    } else if (action === "copy-key") {
+      if (peer.publicKey) copyText(peer.publicKey, "Public key copied");
+    } else if (action === "config") {
+      openPeerDialog(peer, "config");
+    } else if (action === "qr") {
+      openPeerDialog(peer, "qr");
+    } else if (action === "routes") {
+      btn.disabled = true;
+      try {
+        var response = await postAction("/policy", peer.name);
+        if (!response.ok) throw new Error("Could not load routes");
+        var values = await response.json();
+        if (values.publicKey !== peer.publicKey) throw new Error("Peer changed. Refresh and try again.");
+        routesForm.dataset.key = peer.publicKey;
+        document.getElementById("routes-name").textContent = peer.name;
+        networksInput.value = values.allowed;
+        networksInput.placeholder = state.data.allowed;
+        dnsInput.value = values.dns;
+        dnsInput.placeholder = state.data.dns;
+        hideFormError(routesError);
+        routesDialog.showModal();
+      } catch (err) { toast(err.message, "error"); }
+      finally { btn.disabled = false; }
+    } else if (action === "toggle") {
+      btn.disabled = true;
+      try {
+        var res = await postAction(peer.enabled ? "/pause" : "/resume", peer.name);
+        if (!res.ok) throw new Error(await readError(res, "Could not change peer status"));
+        await loadData({ manual: true });
+      } catch (err) {
+        toast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    } else if (action === "revoke") {
+      openRevokeDialog(peer);
+    }
+  });
+
+  els.peerFilter.addEventListener("input", function () {
+    state.filter = els.peerFilter.value;
+    els.filterClear.hidden = !els.peerFilter.value;
+    renderPeers();
+  });
+
+  els.filterClear.addEventListener("click", function () {
+    els.peerFilter.value = "";
+    state.filter = "";
+    els.filterClear.hidden = true;
+    renderPeers();
+    els.peerFilter.focus();
+  });
+
+  els.emptyAction.addEventListener("click", function () {
+    if (els.emptyAction.dataset.mode === "clear") {
+      els.peerFilter.value = "";
+      state.filter = "";
+      els.filterClear.hidden = true;
+      renderPeers();
+      els.peerFilter.focus();
+    } else {
+      openAddDialog();
+    }
+  });
+
+  els.copyAddress.addEventListener("click", function () {
+    if (state.data && state.data.address) copyText(state.data.address, "Address copied");
+  });
+  els.copyKey.addEventListener("click", function () {
+    if (state.data && state.data.publicKey) copyText(state.data.publicKey, "Public key copied");
+  });
+  els.copyEndpoint.addEventListener("click", function () {
+    if (state.data && state.data.endpoint) copyText(state.data.endpoint, "Endpoint copied");
+  });
+  els.copyDns.addEventListener("click", function () {
+    if (state.data && state.data.dns) copyText(state.data.dns, "DNS copied");
+  });
+
+  /* ---------- Add peer dialog ---------- */
+
+  function showFormError(el, message) {
+    el.replaceChildren();
+    el.innerHTML = ICONS.alert;
+    var span = document.createElement("span");
+    span.textContent = message;
+    el.appendChild(span);
+    el.hidden = false;
+  }
+
+  function hideFormError(el) {
+    el.hidden = true;
+    el.replaceChildren();
+  }
+
+  function setButtonLoading(btn, loading, label) {
+    btn.disabled = loading;
+    btn.replaceChildren();
+    if (loading) {
+      var spinner = document.createElement("span");
+      spinner.className = "spinner";
+      spinner.setAttribute("aria-hidden", "true");
+      btn.appendChild(spinner);
+    }
+    var span = document.createElement("span");
+    span.textContent = label;
+    btn.appendChild(span);
+  }
+
+  function openAddDialog() {
+    hideFormError(els.addError);
+    els.addForm.reset();
+    els.peerNameInput.removeAttribute("aria-invalid");
+    setButtonLoading(els.addSubmit, false, "Add peer");
+    els.addDialog.showModal();
+    window.setTimeout(function () {
+      try { els.peerNameInput.focus(); } catch (e) {}
+    }, 0);
+  }
+
+  els.addBtn.addEventListener("click", openAddDialog);
+
+  els.addForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (state.adding) return;
+    var name = els.peerNameInput.value.trim();
+    if (!name) {
+      els.peerNameInput.setAttribute("aria-invalid", "true");
+      showFormError(els.addError, "Enter a peer name to continue.");
+      els.peerNameInput.focus();
+      return;
+    }
+    hideFormError(els.addError);
+    els.peerNameInput.removeAttribute("aria-invalid");
+    state.adding = true;
+    setButtonLoading(els.addSubmit, true, "Adding…");
+    try {
+      var res = await postAction("/add", name);
+      if (!res.ok) throw new Error(await readError(res, "Could not add peer"));
+      els.addDialog.close();
+      els.addForm.reset();
+      toast("Peer “" + name + "” added", "success");
+      await loadData({ manual: true });
+    } catch (err) {
+      showFormError(els.addError, (err && err.message) || "Could not add peer.");
+    } finally {
+      state.adding = false;
+      setButtonLoading(els.addSubmit, false, "Add peer");
+    }
+  });
+
+  els.peerNameInput.addEventListener("input", function () {
+    if (els.peerNameInput.getAttribute("aria-invalid") === "true" && els.peerNameInput.value.trim()) {
+      els.peerNameInput.removeAttribute("aria-invalid");
+      hideFormError(els.addError);
+    }
+  });
+
+  var routesForm = document.getElementById("routes-form");
+  var routesDialog = document.getElementById("routes-dialog");
+  var networksInput = document.getElementById("routes-networks");
+  var dnsInput = document.getElementById("routes-dns");
+  var routesError = document.getElementById("routes-error");
+  var routesSave = document.getElementById("routes-save");
+  routesForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (routesSave.disabled) return;
+    routesSave.disabled = true;
+    hideFormError(routesError);
+    function list(value) { return value.split(",").map(function (x) { return x.trim(); }).join(","); }
+    try {
+      var res = await postAction("/profile", JSON.stringify({
+        publicKey: routesForm.dataset.key,
+        allowed: list(networksInput.value),
+        dns: list(dnsInput.value)
+      }));
+      if (!res.ok) throw new Error("Check network prefixes and DNS addresses, then try again.");
+      routesDialog.close();
+      toast("Saved. Download the updated configuration for this device.", "success");
+    } catch (err) { showFormError(routesError, err.message); }
+    finally { routesSave.disabled = false; }
+  });
+
+  /* ---------- Revoke dialog ---------- */
+
+  function openRevokeDialog(peer) {
+    state.pendingRevokeName = peer.name;
+    els.revokeName.textContent = peer.name;
+    hideFormError(els.revokeError);
+    setButtonLoading(els.revokeSubmit, false, "Revoke peer");
+    els.revokeCancel.disabled = false;
+    els.revokeDialog.showModal();
+    window.setTimeout(function () {
+      try { els.revokeCancel.focus(); } catch (e) {}
+    }, 0);
+  }
+
+  els.revokeForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (state.revoking || !state.pendingRevokeName) return;
+    var name = state.pendingRevokeName;
+    hideFormError(els.revokeError);
+    state.revoking = true;
+    setButtonLoading(els.revokeSubmit, true, "Revoking…");
+    els.revokeCancel.disabled = true;
+    try {
+      var res = await postAction("/revoke", name);
+      if (!res.ok) throw new Error(await readError(res, "Could not revoke peer"));
+      els.revokeDialog.close();
+      state.pendingRevokeName = null;
+      toast("Peer “" + name + "” revoked", "success");
+      await loadData({ manual: true });
+    } catch (err) {
+      showFormError(els.revokeError, (err && err.message) || "Could not revoke peer.");
+    } finally {
+      state.revoking = false;
+      els.revokeCancel.disabled = false;
+      setButtonLoading(els.revokeSubmit, false, "Revoke peer");
+    }
+  });
+
+  /* ---------- Peer config / QR dialog ---------- */
+
+  function resetQrUrl() {
+    if (peerModal.qrUrl) {
+      URL.revokeObjectURL(peerModal.qrUrl);
+      peerModal.qrUrl = null;
+    }
+    els.qrImg.removeAttribute("src");
+    els.qrDownload.removeAttribute("href");
+  }
+
+  function showConfigState(mode) {
+    els.configLoading.hidden = mode !== "loading";
+    els.configView.hidden = mode !== "ready";
+    els.configError.hidden = mode !== "error";
+    els.configActions.hidden = mode !== "ready";
+  }
+
+  function showQrState(mode) {
+    els.qrLoading.hidden = mode !== "loading";
+    els.qrView.hidden = mode !== "ready";
+    els.qrError.hidden = mode !== "error";
+  }
+
+  function updateTabs(tab) {
+    var isConfig = tab === "config";
+    [els.tabConfig, els.tabQr].forEach(function (btn) {
+      var active = btn.dataset.tab === tab;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+      btn.setAttribute("tabindex", active ? "0" : "-1");
+    });
+    els.configPanel.hidden = !isConfig;
+    els.qrPanel.hidden = isConfig;
+  }
+
+  function openPeerDialog(peer, tab) {
+    resetQrUrl();
+    peerModal.token++;
+    peerModal.peer = peer;
+    peerModal.tab = null;
+    peerModal.configLoaded = false;
+    peerModal.configLoading = false;
+    peerModal.configText = "";
+    peerModal.qrLoaded = false;
+    peerModal.qrLoading = false;
+
+    els.peerModalAvatar.style.background = gradientFor(peer.name);
+    els.peerModalAvatar.firstElementChild.textContent = initialsOf(peer.name);
+    els.peerModalTitle.textContent = peer.name;
+    els.peerModalSubtitle.textContent = peer.address ? peer.address : "No address";
+
+    els.configView.textContent = "";
+    els.configErrorText.textContent = "";
+    els.qrErrorText.textContent = "";
+    showConfigState("loading");
+    showQrState("loading");
+
+    updateTabs(tab);
+    els.peerDialog.showModal();
+    activatePeerTab(tab);
+  }
+
+  function activatePeerTab(tab) {
+    if (!peerModal.peer) return;
+    peerModal.tab = tab;
+    updateTabs(tab);
+    if (tab === "config") {
+      if (!peerModal.configLoaded && !peerModal.configLoading) fetchConfig();
+      else if (peerModal.configLoaded) showConfigState("ready");
+    } else if (tab === "qr") {
+      if (!peerModal.qrLoaded && !peerModal.qrLoading) fetchQr();
+      else if (peerModal.qrLoaded) showQrState("ready");
+    }
+  }
+
+  async function fetchConfig() {
+    var peer = peerModal.peer;
+    if (!peer) return;
+    var token = peerModal.token;
+    peerModal.configLoading = true;
+    showConfigState("loading");
+    try {
+      var res = await postAction("/config", peer.name);
+      if (token !== peerModal.token) return;
+      if (!res.ok) throw new Error(await readError(res, "Could not load configuration"));
+      var text = await res.text();
+      if (token !== peerModal.token) return;
+      peerModal.configText = text;
+      peerModal.configLoaded = true;
+      els.configView.textContent = text;
+      showConfigState("ready");
+    } catch (err) {
+      if (token !== peerModal.token) return;
+      els.configErrorText.textContent = (err && err.message) || "Could not load configuration.";
+      showConfigState("error");
+    } finally {
+      if (token === peerModal.token) peerModal.configLoading = false;
+    }
+  }
+
+  async function fetchQr() {
+    var peer = peerModal.peer;
+    if (!peer) return;
+    var token = peerModal.token;
+    peerModal.qrLoading = true;
+    resetQrUrl();
+    showQrState("loading");
+    var tempUrl = null;
+    try {
+      var res = await postAction("/qr", peer.name);
+      if (token !== peerModal.token) return;
+      if (!res.ok) throw new Error(await readError(res, "Could not generate QR code"));
+      var svg = await res.text();
+      if (token !== peerModal.token) return;
+      if (!svg.trim()) throw new Error("The server returned an empty QR code.");
+      tempUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+
+      await new Promise(function (resolve, reject) {
+        var probe = new Image();
+        probe.onload = function () { resolve(); };
+        probe.onerror = function () { reject(new Error("The server returned an invalid QR image.")); };
+        probe.src = tempUrl;
+      });
+      if (token !== peerModal.token) {
+        URL.revokeObjectURL(tempUrl);
+        return;
+      }
+      peerModal.qrUrl = tempUrl;
+      tempUrl = null;
+      peerModal.qrLoaded = true;
+      els.qrImg.src = peerModal.qrUrl;
+      els.qrImg.alt = "QR code for " + peer.name;
+      els.qrDownload.href = peerModal.qrUrl;
+      els.qrDownload.download = safeFilename(peer.name) + ".svg";
+      showQrState("ready");
+    } catch (err) {
+      if (tempUrl) {
+        URL.revokeObjectURL(tempUrl);
+        tempUrl = null;
+      }
+      if (token !== peerModal.token) return;
+      resetQrUrl();
+      els.qrErrorText.textContent = (err && err.message) || "Could not generate QR code.";
+      showQrState("error");
+    } finally {
+      if (token === peerModal.token) peerModal.qrLoading = false;
+    }
+  }
+
+  [els.tabConfig, els.tabQr].forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      activatePeerTab(btn.dataset.tab);
+    });
+  });
+
+  var tablist = document.querySelector('.tabs[role="tablist"]');
+  tablist.addEventListener("keydown", function (event) {
+    var key = event.key;
+    if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "Home" && key !== "End") return;
+    var tabs = [els.tabConfig, els.tabQr];
+    var current = tabs.indexOf(document.activeElement);
+    if (current === -1) return;
+    event.preventDefault();
+    var next;
+    if (key === "Home") next = 0;
+    else if (key === "End") next = 1;
+    else if (key === "ArrowRight") next = (current + 1) % tabs.length;
+    else next = (current - 1 + tabs.length) % tabs.length;
+    activatePeerTab(tabs[next].dataset.tab);
+    tabs[next].focus();
+  });
+
+  els.configRetry.addEventListener("click", function () {
+    if (!peerModal.configLoading) fetchConfig();
+  });
+  els.qrRetry.addEventListener("click", function () {
+    if (!peerModal.qrLoading) fetchQr();
+  });
+  els.copyConfig.addEventListener("click", function () {
+    if (peerModal.configText) copyText(peerModal.configText, "Configuration copied");
+  });
+  els.downloadConfig.addEventListener("click", function () {
+    if (!peerModal.configText || !peerModal.peer) return;
+    downloadBlob(
+      new Blob([peerModal.configText], { type: "text/plain;charset=utf-8" }),
+      safeFilename(peerModal.peer.name) + ".conf"
+    );
+  });
+
+  els.peerDialog.addEventListener("close", function () {
+    peerModal.token++;
+    peerModal.peer = null;
+    peerModal.configText = "";
+    els.configView.textContent = "";
+    peerModal.tab = null;
+    resetQrUrl();
+  });
+
+  /* ---------- Dialog dismissal / backdrop / busy guards ---------- */
+
+  function dialogBusy(dialog) {
+    if (dialog === routesDialog && routesSave.disabled) return true;
+    if (dialog === els.addDialog && state.adding) return true;
+    if (dialog === els.revokeDialog && state.revoking) return true;
+    return false;
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("dialog.modal"), function (dialog) {
+    dialog.addEventListener("click", function (event) {
+      if (event.target !== dialog) return;
+      if (dialogBusy(dialog)) return;
+      dialog.close();
+    });
+    dialog.addEventListener("cancel", function (event) {
+      if (dialogBusy(dialog)) event.preventDefault();
+    });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-close]"), function (btn) {
+    btn.addEventListener("click", function () {
+      var dialog = btn.closest("dialog");
+      if (!dialog || dialogBusy(dialog)) return;
+      dialog.close();
+    });
+  });
+
+  /* ---------- Global controls / polling ---------- */
+
+  els.refreshBtn.addEventListener("click", function () { loadData({ manual: true }); });
+  els.offlineRetry.addEventListener("click", function () { loadData({ manual: true }); });
+  els.fatalRetry.addEventListener("click", function () {
+    if (state.fetching) return;
+    els.fatalView.hidden = true;
+    els.loadingView.hidden = false;
+    setLiveState("connecting");
+    loadData();
+  });
+
+  window.addEventListener("online", function () { loadData(); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) return;
+    if (!state.lastUpdated || Date.now() - state.lastUpdated > 4000) loadData();
+  });
+
+  window.setInterval(function () { loadData(); }, POLL_MS);
+
+  window.setInterval(function () {
+    if (!state.data) return;
+    updateSummary();
+    updateUpdatedText();
+    Array.prototype.forEach.call(document.querySelectorAll(".peer-card"), function (card) {
+      var peer = findPeerByKey(card.dataset.key);
+      if (peer) updatePeerDynamic(card, peer);
+    });
+  }, 1000);
+
+  loadData();
+})();
+</script>
+</body>
+</html>

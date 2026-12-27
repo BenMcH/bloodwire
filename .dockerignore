@@ -1,0 +1,6 @@
+*
+!sources.sha256
+!native.c
+!dashboard.h
+!bw.h
+!libbloodwire.a

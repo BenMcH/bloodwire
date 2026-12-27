@@ -1,0 +1,157 @@
+namespace bloodwire
+
+// Store network-order bytes so that IPv6 operations never truncate to u64.
+@derive(Copy)
+struct Cidr {
+    bytes: [u8; 16]
+    width: u64
+    bits: u64
+}
+
+fn decimal(s: str, limit: u64) -> Option<u64> {
+    if s.is_empty() || s.len() > 5 || s.len() > 1 && s.starts_with("0") { return .None }
+    for c in s.chars() { if c < 48 || c > 57 { return .None } }
+    let n = std.num.parse_u64(s) ?? { return .None }
+    if n > limit { return .None }
+    .Some(n)
+}
+
+fn endpoint_port(s: str) -> u64 {
+    let fields = s.split(if s.starts_with("[") { "]:" } else { ":" })
+    if fields.len() != 2 { return 0 }
+    let host = fields[0].clone()
+    if host.starts_with("[") {
+        let ip = std.sys.Ipv6Addr.parse(host[1..host.len()]) ?? { return 0 }
+        if ip == std.sys.Ipv6Addr.UNSPECIFIED { return 0 }
+    } else {
+        if host.len() > 253 { return 0 }
+        let numeric = true
+        for label in host.split(".") {
+            if label.is_empty() || label.len() > 63 || label.starts_with("-") || label.ends_with("-") { return 0 }
+            for c in label.chars() {
+                if c >= 65 && c <= 90 || c >= 97 && c <= 122 || c == 45 { numeric = false }
+                else if c < 48 || c > 57 { return 0 }
+            }
+        }
+        if numeric {
+            let ip = std.sys.Ipv4Addr.parse(host) ?? { return 0 }
+            if ip == std.sys.Ipv4Addr.UNSPECIFIED { return 0 }
+        }
+    }
+    decimal(fields[1],65535) ?? 0
+}
+
+fn cidr(s: str) -> Option<Cidr> {
+    let parts = s.split("/")
+    if parts.len() != 2 { return .None }
+    let ip = std.sys.IpAddr.parse(parts[0]) ?? { return .None }
+    let bytes = [0u8; 16]
+    let width = 128u64
+    match ip {
+        .V4(v) => {
+            width = 32
+            let a = v.octets()
+            for i in 0..4 { bytes[i] = a[i] }
+        },
+        .V6(v) => { bytes = v.octets() },
+    }
+    let bits = decimal(parts[1],width) ?? { return .None }
+    .Some(Cidr { bytes, width, bits })
+}
+
+fn Cidr.text(c: Cidr) -> str {
+    if c.width == 32 {
+        std.sys.Ipv4Addr.from_octets([c.bytes[0],c.bytes[1],c.bytes[2],c.bytes[3]]).text()
+    } else { std.sys.Ipv6Addr.from_octets(c.bytes).text() }
+}
+
+fn Cidr.mask(c: Cidr, index: u64) -> u8 {
+    if index*8 >= c.bits { return 0 }
+    if index*8+8 <= c.bits { return 255 }
+    (256u64 - (1u64 << (8 - c.bits%8))).to_u8()
+}
+
+fn Cidr.contains(c: Cidr, other: Cidr) -> bool {
+    if c.width != other.width { return false }
+    for i in 0..c.width/8 {
+        let mask = c.mask(i)
+        if (c.bytes[i] & mask) != (other.bytes[i] & mask) { return false }
+    }
+    true
+}
+
+fn Cidr.reserved(c: Cidr) -> bool {
+    let zero = true
+    let ones = true
+    for i in 0..c.width/8 {
+        let mask = c.mask(i)
+        if (c.bytes[i] & mask) != c.bytes[i] { zero = false }
+        if (c.bytes[i] | mask) != 255 { ones = false }
+    }
+    zero || c.width == 32 && ones
+}
+
+fn Cidr.host(c: Cidr, n: u64) -> Option<str> {
+    let candidate = c
+    for i in 0..c.width/8 {
+        candidate.bytes[i] = c.bytes[i] & c.mask(i)
+    }
+    let end = c.width/8
+    candidate.bytes[end-1] = candidate.bytes[end-1] | (n%256).to_u8()
+    candidate.bytes[end-2] = candidate.bytes[end-2] | (n/256).to_u8()
+    if !c.contains(candidate) || candidate.reserved() { return .None }
+    .Some(candidate.text())
+}
+
+fn valid_routes(s: str) -> bool {
+    if s.len() > 512 || s.is_empty() { return false }
+    for part in s.split(",") {
+        let .Some(route) = cidr(part) else { return false }
+        for i in 0..route.width/8 {
+            if (route.bytes[i] & route.mask(i)) != route.bytes[i] { return false }
+        }
+    }
+    true
+}
+
+fn valid_dns(s: str) -> bool {
+    if s == "-" { return true }
+    if s.len() > 160 || s.is_empty() { return false }
+    for part in s.split(",") {
+        let ip = std.sys.IpAddr.parse(part) ?? { return false }
+        if ip.text().is_empty() { return false }
+    }
+    true
+}
+
+test "endpoint literals and network boundaries" {
+    assert endpoint_port("[2001:db8::1]:443") == 443
+    assert endpoint_port("2001:db8::1:443") == 0
+    assert endpoint_port("example.net:65536") == 0
+    assert valid_routes("0.0.0.0/0,::/0")
+    assert !valid_routes("fd00::1/64")
+    assert !valid_routes("::/129")
+    assert valid_dns("10.8.0.1,fd42::1")
+    let .Some(pool) = cidr("10.2.3.129/30") else { assert false; return }
+    assert pool.host(2) == .Some("10.2.3.130")
+    assert pool.host(3) == .None
+}
+
+@derive(std.Json)
+struct LinkInfo { ifalias: str }
+
+fn configure_interface(pools: str) -> bool needs { Linux } {
+    let owner = call("owner","")
+    if owner.len() != 64 { return false }
+    let link = call("link","")
+    if link == "absent" {
+        if call("create-link",owner) != "ok" { return false }
+    } else {
+        let info = std.json.decode<Vec<LinkInfo>>(link) ?? { return false }
+        if info.len() != 1 || info[0].ifalias != owner { return false }
+    }
+    for pool in pools.split(",") {
+        if call("address",pool) != "ok" { return false }
+    }
+    true
+}

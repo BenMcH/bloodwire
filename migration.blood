@@ -1,0 +1,67 @@
+namespace bloodwire
+
+// wg-easy v14 `wg0.json` stores clients in an object keyed by UUID.
+@derive(std.Json)
+priv struct LegacyServer {
+    privateKey: str
+    publicKey: str
+    address: str
+}
+
+@derive(std.Json)
+priv struct LegacyConfig {
+    server: LegacyServer
+    clients: Map<str, OldPeer>
+}
+
+/// Convert wg-easy v14 JSON into the version 1 state shape; return "" if invalid.
+pub fn legacy(raw: str) -> str {
+    let config: LegacyConfig = try {
+        std.json.decode<LegacyConfig>(raw)?
+    } catch {
+        std.json.Bad { .. } => return "",
+    }
+    let peers = Vec.new<OldPeer>()
+    for (_, client) in config.clients.entries() {
+        peers.push(client.clone())
+    }
+    std.json.encode(OldState {
+        version: 1,
+        address: config.server.address.clone(),
+        endpoint: "",
+        allowed: "",
+        dns: "",
+        privateKey: config.server.privateKey.clone(),
+        publicKey: config.server.publicKey.clone(),
+        peers: move peers,
+    })
+}
+
+test "legacy migration converts wg-easy clients and preserves order" {
+    let raw = r#"{
+      "server": {"privateKey": "server-private", "publicKey": "server-public", "address": "10.8.0.1"},
+      "clients": {
+        "uuid-b": {"id": "uuid-b", "name": "b", "address": "10.8.0.3", "privateKey": "b-private", "publicKey": "b-public", "preSharedKey": "b-psk", "enabled": false},
+        "uuid-a": {"id": "uuid-a", "name": "a", "address": "10.8.0.2", "privateKey": "a-private", "publicKey": "a-public", "preSharedKey": "a-psk", "enabled": true}
+      }
+    }"#
+    let out = legacy(raw)
+    let state: OldState = std.json.decode<OldState>(out) ?? { assert false; return }
+    assert state.version == 1
+    assert state.address == "10.8.0.1"
+    assert state.endpoint == "" && state.allowed == "" && state.dns == ""
+    assert state.privateKey == "server-private" && state.publicKey == "server-public"
+    assert state.peers.len() == 2
+    assert state.peers[0].name == "b" && !state.peers[0].enabled
+    assert state.peers[1].name == "a" && state.peers[1].enabled
+    assert state.peers[1].preSharedKey == "a-psk"
+}
+
+test "legacy migration rejects malformed or incomplete input" {
+    assert legacy("") == ""
+    assert legacy("{ not json") == ""
+    assert legacy("[]") == ""
+    assert legacy(r#"{"server": {"privateKey": "sp", "publicKey": "spu", "address": "10.8.0.1"}}"#) == ""
+    assert legacy(r#"{"server": {"privateKey": "sp", "publicKey": "spu", "address": "10.8.0.1"}, "clients": {"u": {"name": "a", "address": "10.8.0.2", "publicKey": "cpu", "preSharedKey": "psk", "enabled": true}}}"#) == ""
+    assert legacy(r#"{"server": "bad", "clients": {}}"#) == ""
+}

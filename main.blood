@@ -1,0 +1,268 @@
+namespace bloodwire
+extern service Linux {
+    fn call(op: [u8], data: [u8]) -> u64 = "bw_call";
+    fn read(mut dst: [u8]) = "bw_read";
+}
+fn call(op: str, data: str) -> str needs { Linux } {
+    let n = Linux.call(op, data)
+    let out = Vec.filled<u8>(n, 0)
+    Linux.read(mut out)
+    std.text.from_utf8(out) ?? ""
+}
+
+fn valid_name(s: str) -> bool {
+    if s.len() == 0 || s.len() > 48 { return false }
+    for c in s.chars() {
+        if !(c >= 65 && c <= 90 || c >= 97 && c <= 122 || c >= 48 && c <= 57 || c == 45 || c == 95 || c == 46) { return false }
+    }
+    true
+}
+
+fn valid(s: State) -> bool needs { Linux } {
+    if s.version != 2 || !valid_pools(s.address) || endpoint_port(s.endpoint) == 0 ||
+       s.listen == 0 || s.listen > 65535 || !valid_routes(s.allowed) || !valid_dns(s.dns) ||
+       s.peers.len() > 253 { return false }
+    if call("key",s.publicKey) != "ok" || call("key",s.privateKey) != "ok" || call("pub",s.privateKey) != s.publicKey { return false }
+    let used = Set.new<str>()
+    if !used.insert(s.publicKey.clone()) { return false }
+    let names = Set.new<str>()
+    let addresses = Set.new<str>()
+    for p in s.peers {
+        if !valid_name(p.name) || !valid_addresses(s.address,p.address,mut addresses) ||
+           !p.allowed.is_empty() && !valid_routes(p.allowed) || !p.dns.is_empty() && !valid_dns(p.dns) ||
+           !names.insert(p.name.clone()) || !used.insert(p.publicKey.clone()) ||
+           call("key",p.publicKey) != "ok" || call("key",p.preSharedKey) != "ok" || call("key",p.privateKey) != "ok" ||
+           call("pub",p.privateKey) != p.publicKey { return false }
+    }
+    true
+}
+
+fn server(s: State) -> str {
+    let port = s.listen
+    let config = "[Interface]\nPrivateKey = ${s.privateKey}\nListenPort = $port\n"
+    for p in s.peers {
+        if p.enabled {
+            config.push("\n[Peer]\nPublicKey = ${p.publicKey}\nPresharedKey = ${p.preSharedKey}\nAllowedIPs = ${host_routes(p.address)}\n")
+        }
+    }
+    config
+}
+
+fn client(s: State, p: Peer) -> str {
+    let allowed = if p.allowed.is_empty() { s.allowed.clone() } else { p.allowed.clone() }
+    let resolver = if p.dns.is_empty() { s.dns.clone() } else { p.dns.clone() }
+    let dns = if resolver == "-" { "" } else { "DNS = $resolver\n" }
+    "[Interface]\nPrivateKey = ${p.privateKey}\nAddress = ${host_routes(p.address)}\n$dns\n[Peer]\nPublicKey = ${s.publicKey}\nPresharedKey = ${p.preSharedKey}\nEndpoint = ${s.endpoint}\nAllowedIPs = $allowed\nPersistentKeepalive = 25\n"
+}
+
+@derive(std.Json)
+struct Row {
+    name: str
+    address: str
+    publicKey: str
+    rx: u64
+    tx: u64
+    handshake: u64
+    enabled: bool
+}
+
+@derive(std.Json)
+struct Dashboard {
+    address: str
+    endpoint: str
+    dns: str
+    allowed: str
+    publicKey: str
+    peers: Vec<Row>
+}
+
+fn dashboard(s: State) -> str needs { Linux } {
+    let dump = call("stats","")
+    if dump.is_empty() { return "" }
+    let stats = dump.lines()
+    let rows = Vec.new<Row>()
+    for p in s.peers {
+        let row = Row { name: p.name.clone(), address: p.address.clone(), publicKey: p.publicKey.clone(), enabled: p.enabled, rx: 0, tx: 0, handshake: 0 }
+        for line in stats {
+            let fields = line.split("\t")
+            if fields.len() == 8 && fields[0] == p.publicKey {
+                row.handshake = std.num.parse_u64(fields[4]) ?? 0
+                row.rx = std.num.parse_u64(fields[5]) ?? 0
+                row.tx = std.num.parse_u64(fields[6]) ?? 0
+            }
+        }
+        rows.push(move row)
+    }
+    std.json.encode(Dashboard { address: s.address.clone(), endpoint: s.endpoint.clone(), dns: s.dns.clone(), allowed: s.allowed.clone(), publicKey: s.publicKey.clone(), peers: move rows })
+}
+
+@derive(std.Json)
+struct Profile {
+    publicKey: str
+    allowed: str
+    dns: str
+}
+
+fn change_profile(mut s: State, raw: str) -> bool {
+    let profile = std.json.decode<Profile>(raw) ?? { return false }
+    for p in mut s.peers {
+        if p.publicKey == profile.publicKey {
+            p.allowed = profile.allowed.clone()
+            p.dns = profile.dns.clone()
+            return true
+        }
+    }
+    false
+}
+
+fn mutate(mut s: State, op: str, name: str) -> bool needs { Linux } {
+    if !valid_name(name) { return false }
+    if op == "pause" || op == "resume" {
+        for p in mut s.peers {
+            if p.name == name {
+                p.enabled = op == "resume"
+                return true
+            }
+        }
+        return false
+    }
+    let peers = Vec.new<Peer>()
+    let found = false
+    for p in s.peers {
+        if p.name == name { found = true } else { peers.push(p.clone()) }
+    }
+    if op == "add" && !found {
+        let address = allocate(s)
+        let key = call("gen","")
+        if address.is_empty() || key.is_empty() { return false }
+        peers.push(Peer { name: name.clone(), address: move address, publicKey: call("pub",key), privateKey: move key, preSharedKey: call("psk",""), enabled: true })
+    } else if op != "revoke" || !found { return false }
+    s.peers = move peers
+    true
+}
+
+fn serve(mut s: State) -> bool needs { Linux } {
+    if !configure_interface(s.address) || call("apply",server(s)) != "ok" || call("up","") != "ok" { return false }
+    loop {
+        let request = call("next","")
+        if request.is_empty() { return false }
+        let parts = request.split("/")
+        let result = ""
+        if request == "api" { result = dashboard(s) }
+        else if request.starts_with("profile/") {
+            let candidate = s.clone()
+            if change_profile(mut candidate,request[8..request.len()]) && valid(candidate) {
+                if call("save",std.json.encode(candidate)) != "ok" { return false }
+                s = move candidate
+                result = "ok"
+            }
+        }
+        else if parts.len() == 2 {
+            let op = parts[0].clone()
+            let name = parts[1].clone()
+            if op == "policy" {
+                for p in s.peers {
+                    if p.name == name {
+                        result = std.json.encode(Profile { publicKey: p.publicKey.clone(),
+                            allowed: p.allowed.clone(), dns: p.dns.clone() })
+                    }
+                }
+            } else if op == "config" || op == "qr" {
+                for p in s.peers {
+                    if p.enabled && p.name == name { result = client(s,p) }
+                }
+            } else {
+                let candidate = s.clone()
+                if mutate(mut candidate,op,name) && valid(candidate) {
+                    if call("save",std.json.encode(candidate)) != "ok" || call("apply",server(candidate)) != "ok" { return false }
+                    s = move candidate
+                    result = "ok"
+                }
+            }
+        }
+        if call("reply",result) != "ok" { return false }
+    }
+}
+
+fn run(a: Vec<str>) -> bool needs { Linux } {
+    if a.len() < 2 { return false }
+    let cmd = a[0].clone()
+    if cmd == "init" && a.len() >= 5 && a.len() <= 7 {
+        let k = call("gen","")
+        let pools = if a.len() >= 6 { a[5].clone() } else { "10.8.0.1/24" }
+        let port = if a.len() == 7 { decimal(a[6],65535) ?? 0 } else { endpoint_port(a[2]) }
+        let s = State { version: 2, address: move pools, listen: port, endpoint: a[2].clone(), allowed: a[3].clone(), dns: a[4].clone(), publicKey: call("pub",k), privateKey: move k, peers: [] }
+        return valid(s) && call("create",a[1]) == "ok" && call("save",std.json.encode(s)) == "ok"
+    }
+    let fresh = cmd == "import" || cmd == "restore"
+    let raw = ""
+    if cmd == "import" && a.len() == 6 { raw = legacy(call("file",a[2])) }
+    else if cmd == "restore" && a.len() == 3 { raw = call("file",a[2]) }
+    else if cmd == "backup" && a.len() == 3 { raw = call("snapshot",a[1]) }
+    else if cmd == "serve" && a.len() == 2 ||
+            cmd == "settings" && (a.len() == 5 || a.len() == 6) ||
+            cmd == "enable-ipv6" && a.len() == 3 ||
+            cmd == "profile" && a.len() == 5 {
+        if call("open",a[1]) != "ok" { return false }
+        if cmd == "serve" && call("fork","") != "ok" { return false }
+        raw = call("load","")
+    } else { return false }
+    let .Some(s) = decode_state(raw) else { return false }
+    if cmd == "import" || cmd == "settings" {
+        let offset = if cmd == "import" { 3u64 } else { 2u64 }
+        s.endpoint = a[offset].clone()
+        s.allowed = a[offset+1].clone()
+        s.dns = a[offset+2].clone()
+        s.listen = if cmd == "settings" && a.len() == 6 { decimal(a[5],65535) ?? 0 } else { endpoint_port(s.endpoint) }
+    }
+    if cmd == "enable-ipv6" && (!valid(s) || !enable_ipv6(mut s,a[2])) { return false }
+    if cmd == "profile" {
+        let found = false
+        for p in mut s.peers {
+            if p.name == a[2] {
+                p.allowed = if a[3] == "inherit" { "" } else { a[3].clone() }
+                p.dns = if a[4] == "inherit" { "" } else { a[4].clone() }
+                found = true
+            }
+        }
+        if !found { return false }
+    }
+    if !valid(s) { return false }
+    if cmd == "serve" { return serve(mut s) }
+    if cmd == "backup" { return call("backup",a[2]) == "ok" }
+    if fresh && call("create",a[1]) != "ok" { return false }
+    call("save",std.json.encode(s)) == "ok"
+}
+
+@export("bw_main")
+pub fn main(argc: u64) -> i32 {
+    provide { Linux } {
+        let args = Vec.new<str>()
+        for i in 0..argc {
+            args.push(call("arg","$i"))
+        }
+        if run(args) { return 0 }
+        1
+    }
+}
+
+test "names cannot inject config or cross IPC boundaries" {
+    assert valid_name("phone-1.home")
+    assert !valid_name("peer/other")
+    assert !valid_name("peer\nPostUp = bad")
+    assert !valid_name("")
+}
+
+test "disabled peers reserve addresses and stay out of the server" {
+    let s = State {
+        version: 2, address: "10.8.0.1/24", listen: 51820, endpoint: "vpn.example:51820",
+        allowed: "192.168.1.0/24", dns: "-", privateKey: "server-secret", publicKey: "server",
+        peers: [Peer { name: "old", address: "10.8.0.2", privateKey: "client-secret", publicKey: "client", preSharedKey: "psk", enabled: false }]
+    }
+    assert allocate(s) == "10.8.0.3"
+    assert !server(s).contains("[Peer]")
+    let conf = client(s,s.peers[0])
+    assert !conf.contains("server-secret")
+    assert !conf.contains("DNS =")
+    assert conf.contains("AllowedIPs = 192.168.1.0/24")
+}

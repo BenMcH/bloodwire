@@ -1,0 +1,169 @@
+namespace bloodwire
+
+@derive(std.Json)
+struct OldPeer {
+    name: str
+    address: str
+    privateKey: str
+    publicKey: str
+    preSharedKey: str
+    enabled: bool
+}
+
+@derive(std.Json)
+struct OldState {
+    version: u64
+    address: str
+    endpoint: str
+    allowed: str
+    dns: str
+    privateKey: str
+    publicKey: str
+    peers: Vec<OldPeer>
+}
+
+@derive(std.Json)
+struct Peer {
+    name: str
+    address: str
+    privateKey: str
+    publicKey: str
+    preSharedKey: str
+    enabled: bool
+    allowed: str = ""
+    dns: str = ""
+}
+
+@derive(std.Json)
+struct State {
+    version: u64
+    address: str
+    endpoint: str
+    listen: u64
+    allowed: str
+    dns: str
+    privateKey: str
+    publicKey: str
+    peers: Vec<Peer>
+}
+
+// Never auto-upgrade a backup in place. A successful edit writes version 2.
+fn decode_state(raw: str) -> Option<State> {
+    let field = std.json.Cursor.new(raw).field("version") ?? { return .None }
+    let version = field.as_u64() ?? 0
+    if version == 2 {
+        let s = std.json.decode<State>(raw) ?? { return .None }
+        return .Some(move s)
+    }
+    if version != 1 { return .None }
+    let old = std.json.decode<OldState>(raw) ?? { return .None }
+    if !old.address.ends_with(".1") { return .None }
+    let peers = Vec.new<Peer>()
+    for p in old.peers {
+        peers.push(Peer { name: p.name.clone(), address: p.address.clone(), privateKey: p.privateKey.clone(),
+            publicKey: p.publicKey.clone(), preSharedKey: p.preSharedKey.clone(), enabled: p.enabled })
+    }
+    .Some(State { version: 2, address: "${old.address}/24", endpoint: old.endpoint.clone(),
+        listen: endpoint_port(old.endpoint), allowed: old.allowed.clone(), dns: old.dns.clone(),
+        privateKey: old.privateKey.clone(), publicKey: old.publicKey.clone(), peers: move peers })
+}
+
+fn valid_pools(text: str) -> bool {
+    let widths = Set.new<u64>()
+    if text.is_empty() { return false }
+    for part in text.split(",") {
+        let .Some(c) = cidr(part) else { return false }
+        if !widths.insert(c.width) || c.bits == 0 || c.bits > c.width-2 || c.reserved() { return false }
+        if c.width == 32 && (c.bytes[0] == 0 || c.bytes[0] == 127 || c.bytes[0] >= 224) { return false }
+        if c.width == 128 && (c.bytes[0] == 255 || c.bytes[0] == 0 || c.bytes[0] == 254 && c.bytes[1] >= 128) { return false }
+    }
+    true
+}
+
+fn valid_addresses(pools: str, values: str, mut used: Set<str>) -> bool {
+    let addresses = values.split(",")
+    let networks = pools.split(",")
+    if addresses.len() != networks.len() { return false }
+    for i in 0..networks.len() {
+        let .Some(net) = cidr(networks[i]) else { return false }
+        let .Some(peer) = cidr("${addresses[i]}/${net.bits}") else { return false }
+        if !net.contains(peer) || peer.reserved() || peer.text() == net.text() ||
+           !used.insert(peer.text()) { return false }
+    }
+    true
+}
+
+fn allocate(s: State) -> str {
+    let used = Set.new<str>()
+    for p in s.peers {
+        for addr in p.address.split(",") {
+            let ip = std.sys.IpAddr.parse(addr) ?? { return "" }
+            if !used.insert(ip.text()) { return "" }
+        }
+    }
+    let result = Vec.new<str>()
+    for part in s.address.split(",") {
+        let .Some(net) = cidr(part) else { return "" }
+        let gateway = net.text()
+        let found = false
+        // At most one gateway plus one address per existing peer is taken.
+        for n in 1..s.peers.len()+3 {
+            let .Some(addr) = net.host(n) else { break }
+            if addr != gateway && !used.contains(addr) {
+                result.push(move addr)
+                found = true
+                break
+            }
+        }
+        if !found { return "" }
+    }
+    std.text.join(result,",")
+}
+
+fn host_routes(addresses: str) -> str {
+    let result = Vec.new<str>()
+    for addr in addresses.split(",") {
+        if addr.contains(":") { result.push("$addr/128") }
+        else { result.push("$addr/32") }
+    }
+    std.text.join(result,", ")
+}
+
+test "migration retains the old listen port" {
+    let old = OldState { version: 1, address: "10.8.0.1", endpoint: "vpn.example:50888",
+        allowed: "0.0.0.0/0", dns: "-", privateKey: "", publicKey: "", peers: [] }
+    let .Some(s) = decode_state(std.json.encode(old)) else { assert false; return }
+    assert s.listen == 50888
+    assert s.address == "10.8.0.1/24"
+    assert allocate(s) == "10.8.0.2"
+}
+
+// Allocate a second family without changing any existing device identity.
+// Only the inherited routes gain the new subnet. Explicit overrides stay intact.
+fn enable_ipv6(mut s: State, gateway: str) -> bool needs { Linux } {
+    if s.address.contains(":") { return false }
+    let pool = gateway.clone()
+    if gateway == "auto" {
+        let hex = call("random-prefix","")
+        if hex.len() != 10 { return false }
+        pool = "fd${hex[0..2]}:${hex[2..6]}:${hex[6..10]}::1/64"
+    }
+    let .Some(net) = cidr(pool) else { return false }
+    if net.width != 128 || !valid_pools(pool) { return false }
+    let base = net
+    for i in 0..16 { base.bytes[i] = net.bytes[i] & net.mask(i) }
+    let route = "${base.text()}/${net.bits}"
+    if !s.allowed.split(",").contains(route) && !s.allowed.split(",").contains("::/0") {
+        s.allowed.push(",$route")
+    }
+    s.address.push(",$pool")
+    let n = 1u64
+    for p in mut s.peers {
+        let .Some(addr) = net.host(n) else { return false }
+        if addr == net.text() { n = n + 1 }
+        let .Some(chosen) = net.host(n) else { return false }
+        p.address.push(",$chosen")
+        n = n + 1
+    }
+    true
+}
