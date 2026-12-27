@@ -168,7 +168,7 @@ Release assets and `make static` provide single static executables for Linux amd
 - The dashboard API excludes private keys. Config/QR export requires explicit authenticated actions. State is plaintext in mode-0700/0600 files; protect the host, volume, and backups.
 - The kernel performs all tunnel cryptography. Firewall/NAT control, site-to-site routing, and continuous drift polling are outside v0.2. There has not been an independent security audit.
 
-Build with [Blood](https://github.com/anomalyco/blood) 0.0.23, GNU Make, `xxd`, and libmicrohttpd/libqrencode/libsodium headers. Tests use disposable user and network namespaces with synthetic keys and never touch host interfaces.
+Build with [Blood](https://github.com/anomalyco/blood) 0.0.25, GNU Make, `xxd`, and libmicrohttpd/libqrencode/libsodium headers. Tests use disposable user and network namespaces with synthetic keys and never touch host interfaces.
 
 ```sh
 make test            # unit, migration, admin, firewall and isolated tunnel tests
