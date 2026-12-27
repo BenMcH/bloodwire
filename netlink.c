@@ -170,3 +170,9 @@ done:
   release(d);
   return ok;
 }
+
+bool nl_listen(const char *name, unsigned index, unsigned port) {
+  wg_device change = {.flags = WGDEVICE_HAS_LISTEN_PORT, .listen_port = port};
+  snprintf(change.name, sizeof change.name, "%s", name);
+  return if_nametoindex(name) == index && wg_set_device(&change) == 0;
+}

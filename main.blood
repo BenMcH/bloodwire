@@ -95,7 +95,7 @@ fn dashboard(s: State) -> str needs { Linux } {
         }
         rows.push(move row)
     }
-    std.json.encode(Dashboard { listen: s.listen, healthy: matches(s,dump), address: s.address.clone(), endpoint: s.endpoint.clone(), dns: s.dns.clone(), allowed: s.allowed.clone(), publicKey: s.publicKey.clone(), peers: move rows })
+    std.json.encode(Dashboard { listen: s.listen, healthy: healthy(s,dump), address: s.address.clone(), endpoint: s.endpoint.clone(), dns: s.dns.clone(), allowed: s.allowed.clone(), publicKey: s.publicKey.clone(), peers: move rows })
 }
 
 @derive(std.Json)
@@ -197,7 +197,7 @@ fn run(a: Vec<str>) -> bool needs { Linux } {
     if cmd == "serve" { return serve(mut s) }
     if cmd == "check" {
         let info = std.json.decode<Vec<LinkInfo>>(call("link","")) ?? { return false }
-        return info.len() == 1 && info[0].ifalias == call("snapshot-owner",a[1]) && matches(s,call("stats",""))
+        return info.len() == 1 && info[0].ifalias == call("snapshot-owner",a[1]) && healthy(s,call("stats",""))
     }
     if cmd == "backup" { return call("backup",a[2]) == "ok" }
     if fresh && call("create",a[1]) != "ok" { return false }

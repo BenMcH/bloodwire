@@ -161,6 +161,15 @@ grep -qx 'Endpoint = vpn.example.test:51822' "$tmp/settings.conf"
 grep -qx 'AllowedIPs = 10.8.0.0/24,192.168.50.0/24' "$tmp/settings.conf"
 grep -qx 'DNS = 192.168.50.1' "$tmp/settings.conf"
 
+# A port owned by another socket must never become the persisted listener.
+ip link add busy type wireguard
+wg set busy listen-port 51831
+ip link set busy up
+invalid_post settings '{"endpoint":"vpn.example.test:51831","listen":51831,"allowed":"10.8.0.0/24","dns":"-"}'
+[[ $(wg show bw0 listen-port) == 51830 ]]
+[[ $(code -K "$tmp/auth" "$url/health") == 200 ]]
+ip link del busy
+
 invalid_settings=(
     '{"endpoint":'
     '{"endpoint":"127.0.0.1:51820","listen":"51820","allowed":"10.8.0.0/24","dns":"-"}'
@@ -224,6 +233,21 @@ assert type(a['healthy']) is bool and a['healthy'] is True
 assert type(a['listen']) is int and a['listen'] == 51830
 PY
 
+ip addr del 10.8.0.1/24 dev bw0
+[[ $(code -K "$tmp/auth" "$url/health") == 503 ]]
+post reconcile apply >/dev/null
+ip link set bw0 down
+[[ $(code -K "$tmp/auth" "$url/health") == 503 ]]
+post reconcile apply >/dev/null
+[[ $(code -K "$tmp/auth" "$url/health") == 200 ]]
+./bloodwire check "$dir"
+# Sudden manager death leaves the kernel link intact and restart revalidates it.
+kill -KILL "$server"
+wait "$server" 2>/dev/null || true
+unset server
+[[ $(wg show bw0 listen-port) == 51830 ]]
+start
+[[ $(code -K "$tmp/auth" "$url/health") == 200 ]]
 [[ $(code -K "$tmp/auth" -H 'Origin: https://example.org' -H 'X-Bloodwire: 1' --data-binary phone "$url/add") == 403 ]]
 for i in {1..12}; do status=$(code -K "$tmp/badauth" "$url/health"); done
 [[ $status == 429 ]]

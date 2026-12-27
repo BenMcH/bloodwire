@@ -82,7 +82,7 @@ Import checks public/private pairs and preserves keys, preshared keys, addresses
 
 Version 1 state loads in memory and upgrades to version 2 on the next successful edit. Each replacement retains up to three local generations named `previous.1` (newest) through `previous.3`. These can be passed to restore. They share the same disk and are no substitute for an off-host backup.
 
-State is plaintext in a mode-0700 directory with mode-0600 files. Protect the filesystem and encrypt off-host backups. The manager locks its directory, fsyncs and atomically renames state before applying it with [wg syncconf](https://man7.org/linux/man-pages/man8/wg.8.html). Changes to kernel authorization require both stages. Profile-only edits need no kernel update. If sync fails, the manager attempts to bring the managed link down and exits. Check kernel state and restart to reconcile before assuming a revoke succeeded. There is no continuous drift repair. A restart checks the interface alias against the local ownership marker and reconciles the full peer set. Unmanaged peers on that interface will be removed.
+State is plaintext in a mode-0700 directory with mode-0600 files. Protect the filesystem and encrypt off-host backups. The manager locks its directory, fsyncs and atomically renames peer state before applying it via Netlink or [wg syncconf](https://man7.org/linux/man-pages/man8/wg.8.html). Changes to kernel authorization require both stages. A live listen-port edit first tries a port-only kernel update and saves only if that succeeds. If saving fails, the manager attempts to restore the old port. Profile-only edits need no kernel update. If sync fails, the manager attempts to bring the managed link down and exits. Check kernel state and restart to reconcile before assuming a revoke succeeded. There is no continuous drift repair. A restart checks the interface alias against the local ownership marker and reconciles the full peer set. Unmanaged peers on that interface will be removed.
 
 Online backup reads a single published generation, validates it and refuses to overwrite a destination. Use a trusted local filesystem supporting hard links and directory fsync. Restore validates into a new directory with a fresh admin password and ownership marker. Start it in a clean VM or namespace without an existing bw0. A surviving interface from a different directory is deliberately refused. Keep the original directory for rollback. An older snapshot can reauthorize revoked peers. Review it before serving.
 
@@ -96,11 +96,11 @@ Run `make && make image && IMAGE=bloodwire:local bash tests/idle.sh` for an opti
 
 | Idle measurement | Native Bloodwire | Scratch Bloodwire | wg-easy v14 |
 |---|---:|---:|---:|
-| Summed process RSS, start → end | 8,288 → 8,288 KiB | 1,628 → 1,628 KiB | 67,940 → 67,068 KiB |
+| Summed process RSS, start → end | 8,248 → 8,248 KiB | 1,560 → 1,560 KiB | 68,240 → 66,988 KiB |
 | User + system CPU ticks over 30 s | 0 | 0 | 4 |
 | Average fraction of one core | below tick resolution | below tick resolution | 0.133% |
-| Executable bytes | 987,232 | 1,369,320 | — |
-| Docker image bytes | — | 1,369,320 | 174,738,886 |
+| Executable bytes | 991,880 | 1,373,416 | — |
+| Docker image bytes | — | 1,373,416 | 174,738,886 |
 
 RSS is sampled from process stat counters and can double-count shared pages. CPU excludes short-lived subprocesses. The native executable excludes shared libraries and tools. The scratch build has no helper executables. These are idle observations, not sustained-load results.
 

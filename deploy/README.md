@@ -48,7 +48,7 @@ The [systemd unit](bloodwire.service) expects a root-owned executable in `/usr/l
 
 ## Operating the manager
 
-Authenticated GET /health returns 200 when the kernel server public key, port, active peer identities and host routes match desired state. It returns 503 on drift. This is a configuration check, not proof of connectivity. Authenticated POST /reconcile with body `apply` and header `X-Bloodwire: 1` reapplies state after the ownership check. Unknown peers on the owned link are removed. The manager never silently adopts a foreign bw0.
+Authenticated GET /health returns 200 when bw0 is up with its expected addresses and MTU, and the kernel server public key, port, active peer identities and host routes match desired state. It returns 503 on drift. This check does not compare preshared keys, test reachability or inspect forwarding policy. Authenticated POST /reconcile with body `apply` and header `X-Bloodwire: 1` reapplies state after the ownership check. Unknown peers on the owned link are removed. The manager never silently adopts a foreign bw0.
 
 Use `bloodwire reset-admin DIR` with the service stopped to replace the random password. The old password stops working on restart. The HTTP worker rejects mismatched browser origins and returns 429 after ten failed logins per 30-second window. A correct password still works. Keep SSH or another trusted encrypted access boundary in front of the loopback listener. The single admin can rotate peer identities. Rotation invalidates the old client profile immediately, and requires reinstalling the new one. Named manual backups are owner-only files inside DIR. Move them off-host securely and prune them separately.
 

@@ -75,10 +75,14 @@ fn matches(s: State, dump: str) -> bool {
     true
 }
 
+fn healthy(s: State, dump: str) -> bool needs { Linux } {
+    matches(s,dump) && call("ready",s.address) == "ok"
+}
+
 fn apply_state(s: State) -> bool needs { Linux } {
     if !configure_interface(s.address) || call("apply",device_plan(s)) != "ok" ||
        call("up","") != "ok" { return false }
-    matches(s,call("stats",""))
+    healthy(s,call("stats",""))
 }
 
 fn read_peer(s: State, op: str, name: str) -> str {
@@ -102,7 +106,7 @@ fn serve(mut s: State) -> bool needs { Linux } {
         let result = ""
         if request == "api" { result = dashboard(s) }
         else if request == "health" {
-            if matches(s,call("stats","")) { result = "ok" }
+            if healthy(s,call("stats","")) { result = "ok" }
         } else if request == "reconcile/apply" {
             if apply_state(s) { result = "ok" }
         } else if request == "backup/create" {
@@ -118,10 +122,21 @@ fn serve(mut s: State) -> bool needs { Linux } {
                     let candidate = s.clone()
                     if change(mut candidate,op,data) && valid(candidate) {
                         let encoded = std.json.encode(candidate)
-                        // Publish intent first. Never acknowledge until the live
-                        // change is confirmed. Restart replays durable intent.
-                        if encoded.len() < 262144 && call("save",encoded) == "ok" {
-                            if server(candidate) != server(s) && !apply_state(candidate) { return false }
+                        // Try a port-only update before publication. A busy UDP port
+                        // must not disconnect users or poison the next startup.
+                        let switching = candidate.listen != s.listen
+                        let saved = false
+                        if encoded.len() < 262144 && (!switching ||
+                            (healthy(s,call("stats","")) && call("listen","${candidate.listen}") == "ok")) {
+                            saved = call("save",encoded) == "ok"
+                            if !saved && switching && call("listen","${s.listen}") != "ok" { return false }
+                        }
+                        if saved {
+                            // Peer authorization changes are durable before applying.
+                            // Restart replays intent even after an interrupted revoke.
+                            if switching {
+                                if !healthy(candidate,call("stats","")) { return false }
+                            } else if server(candidate) != server(s) && !apply_state(candidate) { return false }
                             s = move candidate
                             result = "ok"
                         }

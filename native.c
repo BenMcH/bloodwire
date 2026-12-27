@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
+#include <ifaddrs.h>
 #include <libgen.h>
 #include <linux/capability.h>
 #include <microhttpd.h>
@@ -16,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
@@ -191,6 +193,50 @@ done:
 }
 #define RUN(...) tool("", (char *[]){__VA_ARGS__, NULL}, false)
 static unsigned managed_index;
+static const unsigned char *address_bytes(const struct sockaddr *sa) {
+  if (sa->sa_family == AF_INET)
+    return (const unsigned char *)&((const struct sockaddr_in *)sa)->sin_addr;
+  return (const unsigned char *)&((const struct sockaddr_in6 *)sa)->sin6_addr;
+}
+
+// Read-only link diagnostics shared by the two adapters.
+static bool ready(char *pools) {
+  struct ifreq req = {.ifr_name = DEV};
+  int fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+  if (fd < 0)
+    return false;
+  bool ok = !ioctl(fd, SIOCGIFMTU, &req) && req.ifr_mtu == 1420;
+  close(fd);
+  struct ifaddrs *all = NULL;
+  if (!ok || getifaddrs(&all))
+    return false;
+  while (pools && ok) {
+    char *part = strsep(&pools, ","), *ip = strsep(&part, "/");
+    int family = strchr(ip, ':') ? AF_INET6 : AF_INET;
+    unsigned char expected[16];
+    ok = false;
+    if (!part || inet_pton(family, ip, expected) != 1)
+      break;
+    for (struct ifaddrs *it = all; it; it = it->ifa_next) {
+      if (!it->ifa_addr || !it->ifa_netmask || !(it->ifa_flags & IFF_UP) ||
+          it->ifa_addr->sa_family != family || !EQ(it->ifa_name, DEV))
+        continue;
+      int size = family == AF_INET ? 4 : 16;
+      if (memcmp(address_bytes(it->ifa_addr), expected, size))
+        continue;
+      const unsigned char *mask = address_bytes(it->ifa_netmask);
+      int bits = 0;
+      for (int i = 0; i < size; i++)
+        bits += __builtin_popcount(mask[i]);
+      if (bits == atoi(part)) {
+        ok = true;
+        break;
+      }
+    }
+  }
+  freeifaddrs(all);
+  return ok;
+}
 static bool key(const char *s) {
   unsigned char bytes[32];
   size_t n;
@@ -516,9 +562,23 @@ static bool dispatch(char *op, char *s) {
 #endif
     return RUN(IP, "address", "replace", s, "dev", DEV);
   }
-  if ((EQ(op, "apply") || EQ(op, "up") || EQ(op, "stats")) &&
+  if ((EQ(op, "apply") || EQ(op, "up") || EQ(op, "stats") || EQ(op, "listen") ||
+       EQ(op, "ready")) &&
       (!managed_index || managed_index != if_nametoindex(DEV)))
     return false;
+  if (EQ(op, "ready"))
+    return ready(s);
+  if (EQ(op, "listen")) {
+    char *end;
+    unsigned long port = strtoul(s, &end, 10);
+    if (*end || !port || port > 65535)
+      return false;
+#ifdef BW_NETLINK
+    if (direct)
+      return nl_listen(DEV, managed_index, port);
+#endif
+    return RUN(WG, "set", DEV, "listen-port", s);
+  }
   if (EQ(op, "apply")) {
 #ifdef BW_NETLINK
     if (direct) {
