@@ -282,8 +282,48 @@ start
 [[ $(code -K "$tmp/auth" "$url/health") == 200 ]]
 stop
 if BLOODWIRE_ADMIN_PASSWORD=short ./bloodwire init "$tmp/short" 127.0.0.1:51820 10.8.0.0/24 - 2>/dev/null; then exit 1; fi
+
+# Dashboard source networks, bind address and Host header policy.
+BLOODWIRE_ADMIN_ALLOWED_NETWORKS=198.51.100.0/24 ./bloodwire serve "$chosen" & server=$!
+for i in {1..100}; do
+    status=$(code -K "$tmp/auth" "$url/health" 2>/dev/null || true)
+    [[ $status == 403 ]] && break
+    sleep .03
+done
+[[ $status == 403 ]]
+stop
+BLOODWIRE_ADMIN_ALLOWED_NETWORKS=127.0.0.0/8,192.0.2.0/24,::1/128 ./bloodwire serve "$chosen" & server=$!
+for i in {1..100}; do
+    status=$(code -K "$tmp/auth" "$url/health" 2>/dev/null || true)
+    [[ $status == 200 ]] && break
+    sleep .03
+done
+[[ $status == 200 ]]
+[[ $(code -K "$tmp/auth" -H 'Host: 198.51.100.5:51821' "$url/health") == 403 ]]
+[[ $(code -K "$tmp/auth" -H 'Host: 192.0.2.5:51821' "$url/health") == 200 ]]
+stop
+BLOODWIRE_ADMIN_ALLOWED_NETWORKS=127.0.0.0/8 BLOODWIRE_ADMIN_HOSTS=vpn.example.test ./bloodwire serve "$chosen" & server=$!
+for i in {1..100}; do
+    status=$(code -K "$tmp/auth" -H 'Host: vpn.example.test:51821' "$url/health" 2>/dev/null || true)
+    [[ $status == 200 ]] && break
+    sleep .03
+done
+[[ $status == 200 ]]
+[[ $(code -K "$tmp/auth" -H 'Host: other.example.test:51821' "$url/health") == 403 ]]
+stop
+if env -u BLOODWIRE_ADMIN_ALLOWED_NETWORKS BLOODWIRE_ADMIN_BIND=0.0.0.0 ./bloodwire serve "$chosen" 2>/dev/null; then exit 1; fi
+if BLOODWIRE_ADMIN_BIND=0.0.0.0 BLOODWIRE_ADMIN_ALLOWED_NETWORKS=127.0.0.1/24 ./bloodwire serve "$chosen" 2>/dev/null; then exit 1; fi
+BLOODWIRE_ADMIN_BIND=0.0.0.0 BLOODWIRE_ADMIN_ALLOWED_NETWORKS=127.0.0.0/8 ./bloodwire serve "$chosen" & server=$!
+for i in {1..100}; do
+    status=$(code -K "$tmp/auth" "$url/health" 2>/dev/null || true)
+    [[ $status == 200 ]] && break
+    sleep .03
+done
+[[ $status == 200 ]]
+stop
 echo "PASS admin authentication, rotate, rename, settings, backup and health"
 echo "PASS chosen admin password, hashing and reset"
+echo "PASS dashboard source networks, bind policy and Host validation"
 echo "PASS malformed admin requests rejected without state changes"
 echo "PASS health drift detection and reconcile repair"
 SANDBOX

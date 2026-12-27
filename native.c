@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/file.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
@@ -341,13 +342,255 @@ static enum MHD_Result qr(struct MHD_Connection *c) {
   free(svg);
   return result;
 }
+// Dashboard network policy. The listener binds loopback by default. A
+// non-loopback bind requires an explicit CIDR allowlist; requests from other
+// sources are rejected before authentication.
+struct admin_net {
+  int family;
+  unsigned char addr[16];
+  int bits;
+};
+static struct admin_net admin_nets[64];
+static size_t admin_net_count;
+static char admin_hosts[1024];
+static struct sockaddr_in admin_addr;
+
+static bool parse_admin_net(const char *token, size_t len,
+                            struct admin_net *out) {
+  if (!len || len >= 64)
+    return false;
+  char buf[64];
+  memcpy(buf, token, len);
+  buf[len] = 0;
+  char *slash = strchr(buf, '/');
+  if (!slash)
+    return false;
+  *slash = 0;
+  char *end = NULL;
+  long bits = strtol(slash + 1, &end, 10);
+  if (!end || *end || end == slash + 1)
+    return false;
+  int family, max, bytes;
+  if (inet_pton(AF_INET, buf, out->addr) == 1) {
+    family = AF_INET;
+    max = 32;
+    bytes = 4;
+  } else if (inet_pton(AF_INET6, buf, out->addr) == 1) {
+    family = AF_INET6;
+    max = 128;
+    bytes = 16;
+  } else
+    return false;
+  if (bits < 0 || bits > max)
+    return false;
+  for (int i = bits / 8; i < bytes; i++) {
+    unsigned char mask =
+        (i == bits / 8 && bits % 8)
+            ? (unsigned char)(0xff << (8 - bits % 8))
+            : 0;
+    if (out->addr[i] & (unsigned char)~mask)
+      return false;
+  }
+  out->family = family;
+  out->bits = (int)bits;
+  return true;
+}
+static bool parse_admin_nets(const char *raw) {
+  admin_net_count = 0;
+  if (!raw || !*raw)
+    return false;
+  for (const char *p = raw; *p;) {
+    while (*p == ',' || *p == ' ' || *p == '\t')
+      p++;
+    if (!*p)
+      break;
+    const char *end = p;
+    while (*end && *end != ',' && *end != ' ' && *end != '\t')
+      end++;
+    if (admin_net_count >= sizeof admin_nets / sizeof admin_nets[0] ||
+        !parse_admin_net(p, (size_t)(end - p), &admin_nets[admin_net_count]))
+      return false;
+    admin_net_count++;
+    p = end;
+  }
+  return admin_net_count > 0;
+}
+static bool ip_in_admin_net(const unsigned char *ip, int family,
+                            const struct admin_net *net) {
+  if (family != net->family)
+    return false;
+  int bytes = family == AF_INET ? 4 : 16;
+  for (int i = 0; i < bytes; i++) {
+    if (i < net->bits / 8) {
+      if (ip[i] != net->addr[i])
+        return false;
+    } else if (i == net->bits / 8 && net->bits % 8) {
+      unsigned char mask = (unsigned char)(0xff << (8 - net->bits % 8));
+      if ((ip[i] & mask) != (net->addr[i] & mask))
+        return false;
+    } else
+      break;
+  }
+  return true;
+}
+static bool admin_source_allowed(struct MHD_Connection *c) {
+  const union MHD_ConnectionInfo *info =
+      MHD_get_connection_info(c, MHD_CONNECTION_INFO_CLIENT_ADDRESS);
+  if (!info || !info->client_addr)
+    return false;
+  const struct sockaddr *sa = info->client_addr;
+  const unsigned char *ip;
+  int family;
+  if (sa->sa_family == AF_INET) {
+    ip = (const unsigned char *)&((const struct sockaddr_in *)sa)->sin_addr;
+    family = AF_INET;
+  } else if (sa->sa_family == AF_INET6) {
+    const unsigned char *v6 =
+        ((const struct sockaddr_in6 *)sa)->sin6_addr.s6_addr;
+    static const unsigned char mapped[12] = {0, 0, 0, 0, 0,    0,
+                                             0, 0, 0, 0, 0xff, 0xff};
+    if (!memcmp(v6, mapped, 12)) {
+      ip = v6 + 12;
+      family = AF_INET;
+    } else {
+      ip = v6;
+      family = AF_INET6;
+    }
+  } else
+    return false;
+  for (size_t i = 0; i < admin_net_count; i++)
+    if (ip_in_admin_net(ip, family, &admin_nets[i]))
+      return true;
+  return false;
+}
+static bool configured_host_allowed(const char *host, const char *hostname) {
+  if (!admin_hosts[0])
+    return false;
+  for (const char *p = admin_hosts; *p;) {
+    while (*p == ',' || *p == ' ' || *p == '\t')
+      p++;
+    if (!*p)
+      break;
+    const char *end = p;
+    while (*end && *end != ',' && *end != ' ' && *end != '\t')
+      end++;
+    size_t n = (size_t)(end - p);
+    if ((n == strlen(host) && !strncasecmp(p, host, n)) ||
+        (n == strlen(hostname) && !strncasecmp(p, hostname, n)))
+      return true;
+    p = end;
+  }
+  return false;
+}
+static bool admin_host_allowed(const char *host) {
+  if (!host || !*host || strlen(host) >= 256)
+    return false;
+  for (const char *p = host; *p; p++)
+    if ((unsigned char)*p <= 0x20 || (unsigned char)*p >= 0x7f ||
+        *p == '/' || *p == '\\' || *p == '@' || *p == '?' || *p == '#')
+      return false;
+  char hostname[256];
+  const char *port = NULL;
+  size_t n;
+  if (host[0] == '[') {
+    const char *close = strchr(host, ']');
+    if (!close)
+      return false;
+    n = (size_t)(close - host - 1);
+    if (!n || n >= sizeof hostname)
+      return false;
+    memcpy(hostname, host + 1, n);
+    if (close[1]) {
+      if (close[1] != ':')
+        return false;
+      port = close + 2;
+    }
+  } else {
+    const char *colon = strchr(host, ':');
+    if (colon && strchr(colon + 1, ':'))
+      return false;
+    n = colon ? (size_t)(colon - host) : strlen(host);
+    if (!n || n >= sizeof hostname)
+      return false;
+    memcpy(hostname, host, n);
+    if (colon)
+      port = colon + 1;
+  }
+  if (port && (!*port || strspn(port, "0123456789") != strlen(port)))
+    return false;
+  hostname[n] = 0;
+  if (!strcasecmp(hostname, "localhost") || EQ(hostname, "127.0.0.1") ||
+      EQ(hostname, "::1"))
+    return true;
+  unsigned char ip[16];
+  int family;
+  if (inet_pton(AF_INET, hostname, ip) == 1)
+    family = AF_INET;
+  else if (inet_pton(AF_INET6, hostname, ip) == 1)
+    family = AF_INET6;
+  else
+    return configured_host_allowed(host, hostname);
+  for (size_t i = 0; i < admin_net_count; i++)
+    if (ip_in_admin_net(ip, family, &admin_nets[i]))
+      return true;
+  return configured_host_allowed(host, hostname);
+}
+static bool admin_setup(void) {
+  const char *bind = getenv("BLOODWIRE_ADMIN_BIND");
+  const char *iface = getenv("BLOODWIRE_ADMIN_INTERFACE");
+  const char *nets = getenv("BLOODWIRE_ADMIN_ALLOWED_NETWORKS");
+  const char *hosts = getenv("BLOODWIRE_ADMIN_HOSTS");
+  if ((!bind || !*bind) && iface && *iface)
+    bind = iface;
+  admin_addr = (struct sockaddr_in){.sin_family = AF_INET,
+                                    .sin_addr.s_addr = htonl(INADDR_LOOPBACK),
+                                    .sin_port = htons(51821)};
+  bool loopback = true;
+  if (bind && *bind) {
+    if (EQ(bind, "eth0")) {
+      struct ifreq req = {.ifr_name = "eth0"};
+      int fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+      if (fd < 0 || ioctl(fd, SIOCGIFADDR, &req)) {
+        if (fd >= 0)
+          close(fd);
+        return false;
+      }
+      close(fd);
+      admin_addr.sin_addr = ((struct sockaddr_in *)&req.ifr_addr)->sin_addr;
+      if (admin_addr.sin_addr.s_addr == INADDR_ANY)
+        return false;
+      loopback = false;
+    } else {
+      if (inet_pton(AF_INET, bind, &admin_addr.sin_addr) != 1)
+        return false;
+      loopback = (ntohl(admin_addr.sin_addr.s_addr) >> 24) == 127;
+    }
+  }
+  if (nets && *nets) {
+    if (!parse_admin_nets(nets))
+      return false;
+  } else if (!loopback) {
+    fprintf(stderr, "bloodwire: set BLOODWIRE_ADMIN_ALLOWED_NETWORKS (CIDRs) "
+                    "for a non-loopback dashboard listener.\n");
+    return false;
+  } else if (!parse_admin_nets("127.0.0.0/8,::1/128"))
+    return false;
+  if (hosts && *hosts) {
+    if (strlen(hosts) >= sizeof admin_hosts)
+      return false;
+    strcpy(admin_hosts, hosts);
+  }
+  return true;
+}
 static enum MHD_Result handle(void *cls, struct MHD_Connection *c,
                               const char *url, const char *method,
                               const char *version, const char *data,
                               size_t *len, void **ctx) {
+  if (!admin_source_allowed(c))
+    return respond(c, 403, "text/plain", "Forbidden");
   const char *host = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Host");
-  if (!host || (!EQ(host, "127.0.0.1:51821") && !EQ(host, "localhost:51821")))
-    return MHD_NO;
+  if (!admin_host_allowed(host))
+    return respond(c, 403, "text/plain", "Forbidden");
   if (!*ctx) {
     // Single MHD event loop. Limit failed attempts without delaying valid
     // users.
@@ -400,9 +643,10 @@ static enum MHD_Result handle(void *cls, struct MHD_Connection *c,
         MHD_lookup_connection_value(c, MHD_HEADER_KIND, "X-Bloodwire");
     const char *origin =
         MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Origin");
-    char expected[64];
-    snprintf(expected, sizeof expected, "http://%s", host);
-    if ((origin && !EQ(origin, expected)) || !EQ(method, "POST") || !header ||
+    char expected[320];
+    if (snprintf(expected, sizeof expected, "http://%s", host) >=
+            (int)sizeof expected ||
+        (origin && !EQ(origin, expected)) || !EQ(method, "POST") || !header ||
         !EQ(header, "1") || !req->size ||
         !(EQ(url, "/rename") || EQ(url, "/rotate") || EQ(url, "/settings") ||
           EQ(url, "/backup") || EQ(url, "/reconcile") || EQ(url, "/config") ||
@@ -431,7 +675,7 @@ static void web(pid_t parent) {
       !load("admin", password) ||
       !(password_legacy(password) ||
         !strncmp(password, "$argon2id$", 10)) ||
-      !mkdtemp(jail) || chroot(jail) || chdir("/") ||
+      !admin_setup() || !mkdtemp(jail) || chroot(jail) || chdir("/") ||
       unlinkat(dir, jail, AT_REMOVEDIR))
     _exit(1);
   close(dir);
@@ -452,24 +696,9 @@ static void web(pid_t parent) {
       prctl(PR_SET_DUMPABLE, 0) || prctl(PR_SET_PDEATHSIG, SIGTERM) ||
       getppid() != parent)
     _exit(1);
-  struct sockaddr_in addr = {.sin_family = AF_INET,
-                             .sin_addr.s_addr = htonl(INADDR_LOOPBACK),
-                             .sin_port = htons(51821)};
-  // Docker forwards published ports to the bridge address. Never use a
-  // wildcard listener: VPN clients must not gain access through bw0.
-  const char *iface = getenv("BLOODWIRE_ADMIN_INTERFACE");
-  if (iface && *iface) {
-    if (!EQ(iface, "eth0")) _exit(1);
-    struct ifreq req = {.ifr_name = "eth0"};
-    int fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
-    if (fd < 0 || ioctl(fd, SIOCGIFADDR, &req)) _exit(1);
-    close(fd);
-    addr.sin_addr = ((struct sockaddr_in *)&req.ifr_addr)->sin_addr;
-    if (addr.sin_addr.s_addr == INADDR_ANY) _exit(1);
-  }
   struct MHD_Daemon *d = MHD_start_daemon(
       MHD_USE_INTERNAL_POLLING_THREAD, 51821, NULL, NULL, handle, NULL,
-      MHD_OPTION_SOCK_ADDR, &addr, MHD_OPTION_CONNECTION_TIMEOUT, 10u,
+      MHD_OPTION_SOCK_ADDR, &admin_addr, MHD_OPTION_CONNECTION_TIMEOUT, 10u,
       MHD_OPTION_CONNECTION_LIMIT, 32u, MHD_OPTION_NOTIFY_COMPLETED, cleanup,
       NULL, MHD_OPTION_END);
   if (!d || send(channel, "!", 1, MSG_NOSIGNAL) != 1)

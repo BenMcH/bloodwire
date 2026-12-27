@@ -7,7 +7,9 @@ services:
     cap_add: [NET_ADMIN, SETUID, SETGID, SYS_CHROOT]
     security_opt: [no-new-privileges:true]
     environment:
-      BLOODWIRE_ADMIN_INTERFACE: eth0
+      BLOODWIRE_ADMIN_BIND: ${BLOODWIRE_ADMIN_BIND:-eth0}
+      BLOODWIRE_ADMIN_ALLOWED_NETWORKS: ${BLOODWIRE_ADMIN_ALLOWED_NETWORKS:-127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      BLOODWIRE_ADMIN_HOSTS: ${BLOODWIRE_ADMIN_HOSTS:-}
     ports:
       - "51820:51820/udp"
       - "127.0.0.1:51821:51821/tcp"
