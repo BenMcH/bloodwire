@@ -155,3 +155,16 @@ fn configure_interface(pools: str) -> bool needs { Linux } {
     }
     true
 }
+
+// The embeddable library takes fixed-size keys and host addresses. Pass only
+// validated fields through the private adapter, with no free-form config.
+fn device_plan(s: State) -> str needs { Linux } {
+    if call("backend","") == "tools" { return server(s) }
+    let plan = "${s.privateKey}\t${s.listen}"
+    for p in s.peers {
+        if p.enabled {
+            plan.push("\n${p.publicKey}\t${p.preSharedKey}\t${p.address}")
+        }
+    }
+    plan
+}

@@ -76,7 +76,7 @@ fn matches(s: State, dump: str) -> bool {
 }
 
 fn apply_state(s: State) -> bool needs { Linux } {
-    if !configure_interface(s.address) || call("apply",server(s)) != "ok" ||
+    if !configure_interface(s.address) || call("apply",device_plan(s)) != "ok" ||
        call("up","") != "ok" { return false }
     matches(s,call("stats",""))
 }

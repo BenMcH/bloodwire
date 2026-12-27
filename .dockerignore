@@ -4,3 +4,5 @@
 !dashboard.h
 !bw.h
 !libbloodwire.a
+!netlink.c
+!netlink.h

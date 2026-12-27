@@ -62,3 +62,9 @@ nft --file bloodwire.nft
 ```
 
 The modes are `routed` or `nat4` (IPv4 masquerading only), and `isolated` or `mesh` (peer-to-peer forwarding). The final argument is the permitted list of destination CIDRs through that uplink. Other forwarded traffic involving bw0 is denied except for established replies. The generated batch creates an exclusive inet bloodwire table and refuses a name collision. Remove only that table with `nft delete table inet bloodwire` if retiring this policy. Removing it also removes its restrictions.
+
+## WireGuard adapter
+
+`make netlink` builds `build/bloodwire` with the pinned [WireGuard embeddable library](https://git.zx2c4.com/wireguard-tools/tree/contrib/embeddable-wg-library) (LGPL-2.1-or-later). The archive is verified against [sources.sha256](../sources.sha256) before extraction. The default native `make` build uses system tools and needs no download. On a native Netlink build, `BLOODWIRE_BACKEND=tools` explicitly selects the reference tools implementation. There is no fallback after a partial kernel update.
+
+The Netlink adapter gets the existing device, retains existing peer sessions, submits per-peer host routes and explicitly removes missing peers. It avoids sending unchanged preshared keys. It exposes only the server public key, port and peer public keys, host routes, handshake and counters to the status renderer. `make test-netlink` runs isolated interoperability, migration, restart, administration and 253-peer tests with each backend.

@@ -26,6 +26,11 @@
 #include <time.h>
 #include <unistd.h>
 
+#ifdef BW_NETLINK
+#include "netlink.h"
+static bool direct = true;
+#endif
+
 #define LIMIT (256 * 1024)
 #define EQ(a, b) (strcmp(a, b) == 0)
 #define WG "/usr/bin/wg"
@@ -394,6 +399,15 @@ static bool dispatch(char *op, char *s) {
     return put(args[atoi(s)]);
   if (EQ(op, "start")) {
     umask(077);
+    const char *backend = getenv("BLOODWIRE_BACKEND");
+#ifdef BW_NETLINK
+    if (backend && !EQ(backend, "tools") && !EQ(backend, "netlink"))
+      return false;
+    direct = !backend || EQ(backend, "netlink");
+#else
+    if (backend && !EQ(backend, "tools"))
+      return false;
+#endif
     struct rlimit r = {0, 0};
     return sodium_init() >= 0 && !setrlimit(RLIMIT_CORE, &r) &&
            !prctl(PR_SET_DUMPABLE, 0);
@@ -441,6 +455,14 @@ static bool dispatch(char *op, char *s) {
   }
   if (EQ(op, "key"))
     return key(s);
+#ifdef BW_NETLINK
+  if (direct && EQ(op, "backend"))
+    return put("netlink");
+  if (direct && (EQ(op, "gen") || EQ(op, "psk") || EQ(op, "pub")))
+    return nl_keys(op, s, output);
+#endif
+  if (EQ(op, "backend"))
+    return put("tools");
   if (EQ(op, "gen") || EQ(op, "psk"))
     return tool("", (char *[]){WG, EQ(op, "gen") ? "genkey" : "genpsk", NULL},
                 true);
@@ -452,7 +474,14 @@ static bool dispatch(char *op, char *s) {
     managed_index = if_nametoindex(DEV);
     if (!managed_index)
       return put("absent");
-    return RUN(WG, "show", DEV, "public-key") &&
+    bool valid;
+#ifdef BW_NETLINK
+    if (direct)
+      valid = nl_probe(DEV, managed_index);
+    else
+#endif
+      valid = RUN(WG, "show", DEV, "public-key");
+    return valid &&
            tool("", (char *[]){IP, "-j", "link", "show", "dev", DEV, NULL},
                 true);
   }
@@ -470,7 +499,13 @@ static bool dispatch(char *op, char *s) {
       (!managed_index || managed_index != if_nametoindex(DEV)))
     return false;
   if (EQ(op, "apply")) {
-    if (tool(s, (char *[]){WG, "syncconf", DEV, "/dev/stdin", NULL}, false))
+#ifdef BW_NETLINK
+    if (direct) {
+      if (nl_sync(DEV, managed_index, s))
+        return true;
+    } else
+#endif
+        if (tool(s, (char *[]){WG, "syncconf", DEV, "/dev/stdin", NULL}, false))
       return true;
     // A failed revoke must not silently leave a stale authorized peer.
     if (managed_index == if_nametoindex(DEV))
@@ -480,6 +515,10 @@ static bool dispatch(char *op, char *s) {
   if (EQ(op, "up"))
     return RUN(IP, "link", "set", DEV, "mtu", "1420", "up");
   if (EQ(op, "stats")) {
+#ifdef BW_NETLINK
+    if (direct)
+      return nl_stats(DEV, managed_index, output, LIMIT);
+#endif
     if (!tool("", (char *[]){WG, "show", DEV, "dump", NULL}, true))
       return false;
     // Keep public identity and listen port. Strip private keys and PSKs.
