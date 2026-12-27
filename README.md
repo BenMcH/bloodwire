@@ -78,7 +78,7 @@ bloodwire backup /var/lib/bloodwire /secure/bloodwire-backup.json
 bloodwire restore /var/lib/bloodwire-recovered /secure/bloodwire-backup.json
 ```
 
-Import checks public/private pairs and preserves keys, preshared keys, addresses and disabled status. It requires a .1 server on an IPv4 /24, unique supported names and complete client key material. Disabled entries reserve their addresses and can be revoked. Only the v14 JSON format is supported. No SQLite migration, hooks or external policy are imported. Test an unchanged client in isolation before cutover. Avoid running two owners of the same VPN identity on a live network.
+Import checks public/private pairs and preserves keys, preshared keys, addresses and disabled status. It requires a .1 server on an IPv4 /24, unique supported names and complete client key material. Disabled entries reserve their addresses and can be revoked. The built-in importer supports v14 JSON. An [optional offline v15 SQLite converter](tools/README.md) handles a restricted dual-stack subset. It rejects hooks, expiry and unsupported access policies. Test an unchanged client in isolation before cutover. Avoid running two owners of the same VPN identity on a live network.
 
 Version 1 state loads in memory and upgrades to version 2 on the next successful edit. Each replacement retains up to three local generations named `previous.1` (newest) through `previous.3`. These can be passed to restore. They share the same disk and are no substitute for an off-host backup.
 

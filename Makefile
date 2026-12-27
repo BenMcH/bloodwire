@@ -9,6 +9,7 @@ dashboard.h: ui/index.html
 test: all
 	blood test
 	python3 tests/legacy.py
+	python3 tests/v15.py
 	bash tests/tunnel.sh
 	bash tests/dual.sh
 	bash tests/admin.sh
