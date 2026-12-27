@@ -4,7 +4,7 @@ Keep any existing VPN separate while evaluating Bloodwire. Run one manager per n
 
 ## Docker Compose
 
-The published image is `ghcr.io/benmch/bloodwire:0.2` (also `:0.2.0`, `:latest`, and per-commit architecture tags) for Linux amd64 and arm64. It is a scratch filesystem containing only the statically linked `/bloodwire` executable and `/data`. There is no shell, dynamic loader, `wg`, or `ip`.
+The published image is `ghcr.io/benmch/bloodwire:0.2` (also `:0.2.1`, `:latest`, and per-commit architecture tags) for Linux amd64 and arm64. It is a scratch filesystem containing only the statically linked `/bloodwire` executable and `/data`. There is no shell, dynamic loader, `wg`, or `ip`.
 
 [compose.yaml](../compose.yaml):
 

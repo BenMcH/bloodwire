@@ -123,7 +123,7 @@ docker cp bloodwire:/data/backup.json ./bloodwire-backup.json
 
 Restore into a fresh volume with `ghcr.io/benmch/bloodwire:0.2 restore /data/state /backup.json`, set a new password with `reset-admin`, then start the container against that volume. Full recovery steps are in [deploy/README.md](deploy/README.md). Each edit also keeps three rolling generations in the state directory.
 
-Upgrade by pulling `ghcr.io/benmch/bloodwire:0.2`, removing the container (`docker rm -f bloodwire`), and recreating it with the same `docker run` command and volume. Pin `:0.2.0` or a digest for deliberate upgrades.
+Upgrade by pulling `ghcr.io/benmch/bloodwire:0.2`, removing the container (`docker rm -f bloodwire`), and recreating it with the same `docker run` command and volume. Pin `:0.2.1` or a digest for deliberate upgrades.
 
 Reset the admin password while stopped:
 
