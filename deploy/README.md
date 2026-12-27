@@ -9,12 +9,13 @@ The published image is `ghcr.io/benmch/bloodwire:0.2` (also `:0.2.0`, `:latest`,
 [compose.yaml](../compose.yaml):
 
 - publishes only `51820:51820/udp` and binds the dashboard to host loopback at `127.0.0.1:51821:51821/tcp`;
-- sets `BLOODWIRE_ADMIN_INTERFACE=eth0` so the container's HTTP child listens on the Docker bridge interface, which the loopback-only host port mapping can reach;
+- sets `BLOODWIRE_ADMIN_BIND=eth0` so the container's HTTP child listens on the Docker bridge interface, which the loopback-only host port mapping can reach;
+- sets `BLOODWIRE_ADMIN_ALLOWED_NETWORKS` to private and loopback CIDRs by default, overridable with an environment variable or `.env`;
 - runs read-only with `NET_ADMIN`, `SETUID`, `SETGID`, and `SYS_CHROOT`, `no-new-privileges`, and IPv6 enabled in the container;
 - stores all state in the named `state` volume mounted at `/data`;
 - checks `/bloodwire check /data/state` every 30 seconds.
 
-The listener never binds a wildcard address: with `BLOODWIRE_ADMIN_INTERFACE=eth0` it binds the container's `eth0` address, and without it, `127.0.0.1`. A client arriving through `bw0` cannot reach the admin UI.
+The admin listener binds `127.0.0.1` by default, `eth0` in Compose, or any IPv4 address/`0.0.0.0` you configure. A non-loopback bind requires an explicit CIDR allowlist. Requests from other source networks are rejected before authentication, and `Host` must be `localhost`/`127.0.0.1`, an IP inside an allowed network, or listed in `BLOODWIRE_ADMIN_HOSTS`.
 
 Download the Compose file and initialize with your chosen admin password. It must be 8–128 characters; only the short-lived `init` container receives the environment variable, and the stored credential is an Argon2id hash.
 
@@ -52,6 +53,25 @@ docker compose start
 ```
 
 Docker Desktop and some rootless or user-namespace setups do not expose the kernel WireGuard interface or required capabilities in the same way as a Linux Docker daemon. Verify with `docker compose exec bloodwire /bloodwire check /data/state` and an isolated client before cutover.
+
+### Dashboard access control
+
+| Variable | Behavior |
+|---|---|
+| `BLOODWIRE_ADMIN_BIND` | IPv4 bind address, `eth0`, or `0.0.0.0`. Defaults to `127.0.0.1`. The legacy `BLOODWIRE_ADMIN_INTERFACE=eth0` is accepted as a fallback. |
+| `BLOODWIRE_ADMIN_ALLOWED_NETWORKS` | Comma-separated IPv4/IPv6 CIDRs allowed to connect. Required for a non-loopback bind; invalid CIDRs or missing config fail startup. Defaults to loopback for a loopback bind. |
+| `BLOODWIRE_ADMIN_HOSTS` | Optional comma-separated hostnames accepted in the HTTP `Host` header. Entries may include a port (`vpn.example.org:51821`) or just the hostname. `localhost`, `127.0.0.1`, `[::1]`, and IP literals inside allowed networks are accepted automatically. |
+
+To allow only VPN clients, bind all interfaces in the container, allow the tunnel subnet, and remove the published TCP port:
+
+```sh
+docker run ... \
+  -e BLOODWIRE_ADMIN_BIND=0.0.0.0 \
+  -e BLOODWIRE_ADMIN_ALLOWED_NETWORKS=10.8.0.0/24 \
+  ... -p 51820:51820/udp ghcr.io/benmch/bloodwire:0.2
+```
+
+VPN clients then use `http://10.8.0.1:51821`. The admin listener is IPv4; IPv6-only tunnel clients should use a published host port instead. To expose the dashboard to a LAN through Docker, bind the published port to the host LAN address (`-p 192.168.1.10:51821:51821/tcp` or an explicit firewall boundary) and set `BLOODWIRE_ADMIN_ALLOWED_NETWORKS=192.168.1.0/24` plus `BLOODWIRE_ADMIN_HOSTS` for any DNS names. Keep TLS at a reverse proxy or use SSH; Basic auth over plain HTTP should stay on trusted links. The HTTP worker still checks `Origin` against `Host` and rate-limits failed logins.
 
 ### Updating
 
@@ -98,7 +118,8 @@ docker run -d --name bloodwire-recovered --restart unless-stopped \
   --cap-add SETGID --cap-add SYS_CHROOT --security-opt no-new-privileges \
   --sysctl net.ipv6.conf.all.disable_ipv6=0 \
   --sysctl net.ipv6.conf.default.disable_ipv6=0 \
-  -e BLOODWIRE_ADMIN_INTERFACE=eth0 \
+  -e BLOODWIRE_ADMIN_BIND=eth0 \
+  -e BLOODWIRE_ADMIN_ALLOWED_NETWORKS=127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16 \
   -v bloodwire-recovered:/data -p 51820:51820/udp \
   -p 127.0.0.1:51821:51821/tcp \
   ghcr.io/benmch/bloodwire:0.2 serve /data/state
@@ -112,7 +133,7 @@ The image-first quick start in the main README uses this path. It sets `BLOODWIR
 
 - `--read-only`, `--cap-drop ALL`, and only `NET_ADMIN`, `SETUID`, `SETGID`, `SYS_CHROOT`;
 - `--security-opt no-new-privileges`;
-- `BLOODWIRE_ADMIN_INTERFACE=eth0` and `-p 127.0.0.1:51821:51821/tcp`, which keeps the dashboard on host loopback;
+- `BLOODWIRE_ADMIN_BIND=eth0`, `BLOODWIRE_ADMIN_ALLOWED_NETWORKS=127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`, and `-p 127.0.0.1:51821:51821/tcp`; change the bind/allowlist and host port mapping to allow LAN, VPN, or other networks;
 - `-p 51820:51820/udp` for WireGuard;
 - the named `bloodwire-data` volume at `/data`.
 
@@ -120,7 +141,7 @@ The server never needs `BLOODWIRE_ADMIN_PASSWORD`; it reads the stored hash from
 
 To back up a running container, use `docker exec bloodwire /bloodwire backup /data/state /data/backup.json`, then copy the file out with `docker cp`. To inspect the generated password fallback on an old deployment, copy `/data/state/admin` privately; new deployments should choose a password instead.
 
-If you want the older loopback-only container listener (no published TCP port), omit `BLOODWIRE_ADMIN_INTERFACE` and the `-p 127.0.0.1:51821:51821/tcp` flag. The dashboard then listens only on container loopback, and a trusted local relay can reach it:
+If you want the older loopback-only container listener (no published TCP port), omit `BLOODWIRE_ADMIN_BIND`, `BLOODWIRE_ADMIN_ALLOWED_NETWORKS`, and the `-p 127.0.0.1:51821:51821/tcp` flag. The dashboard then listens only on container loopback with loopback-only access, and a trusted local relay can reach it:
 
 ```sh
 pid=$(docker inspect -f '{{.State.Pid}}' bloodwire)
@@ -163,7 +184,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now bloodwire
 ```
 
-The native admin listener defaults to `127.0.0.1:51821`; sign in as `admin` with the password chosen at init. Keeping the listener loopback-only is intentional: use SSH forwarding or a trusted encrypted proxy for remote access. Without `BLOODWIRE_ADMIN_PASSWORD`, `init` writes a generated 64-character password to the owner-only `admin` file for backward compatibility.
+The native admin listener defaults to `127.0.0.1:51821`; sign in as `admin` with the password chosen at init. To serve the dashboard to specific networks, set `BLOODWIRE_ADMIN_BIND` and `BLOODWIRE_ADMIN_ALLOWED_NETWORKS` (and `BLOODWIRE_ADMIN_HOSTS` for DNS names) in the systemd unit's environment or a root-owned drop-in; a non-loopback bind refuses to start without an allowlist. Keep the defaults loopback-only and use SSH forwarding or a trusted encrypted proxy for remote access. Without `BLOODWIRE_ADMIN_PASSWORD`, `init` writes a generated 64-character password to the owner-only `admin` file for backward compatibility.
 
 ## Operating the manager
 
