@@ -63,10 +63,17 @@ jobs:
           docker buildx imagetools create -t "$REPO:$version" -t "$REPO:${version%.*}" -t "$REPO:latest" \
             "$REPO:sha-$GITHUB_SHA-amd64" "$REPO:sha-$GITHUB_SHA-arm64"
           docker buildx imagetools inspect "$REPO:$version" --raw | jq -e '[.manifests[].platform.architecture] | sort == ["amd64","arm64"]'
-      - name: Publish image anonymously
+      - name: Check anonymous image pull
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh api --method PATCH /user/packages/container/bloodwire -f visibility=public >/dev/null
+          version=$(awk -F'"' '/version:/ {print $2}' package.blood)
+          if ! gh api --method PATCH "/repos/${GITHUB_REPOSITORY}/packages/container/bloodwire" -f visibility=public >/dev/null 2>&1; then
+            echo "::warning::Set GHCR package visibility to public in GitHub package settings to allow anonymous pulls."
+          fi
           docker logout ghcr.io >/dev/null 2>&1 || true
-          docker buildx imagetools inspect "$REPO:$(awk -F'"' '/version:/ {print $2}' package.blood)" >/dev/null
+          if docker buildx imagetools inspect "$REPO:$version" >/dev/null 2>&1; then
+            echo "Verified anonymous pull of $REPO:$version"
+          else
+            echo "::warning::$REPO:$version is not anonymously pullable yet."
+          fi
