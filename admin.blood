@@ -1,0 +1,148 @@
+namespace bloodwire
+
+@derive(std.Json)
+struct Settings {
+    endpoint: str
+    listen: u64
+    allowed: str
+    dns: str
+}
+
+@derive(std.Json)
+struct Rename { publicKey: str, name: str }
+
+fn change(mut s: State, op: str, data: str) -> bool needs { Linux } {
+    if op == "settings" {
+        let settings = std.json.decode<Settings>(data) ?? { return false }
+        s.endpoint = settings.endpoint.clone()
+        s.listen = settings.listen
+        s.allowed = settings.allowed.clone()
+        s.dns = settings.dns.clone()
+        return true
+    }
+    if op == "profile" { return change_profile(mut s,data) }
+    if op == "rename" {
+        let edit = std.json.decode<Rename>(data) ?? { return false }
+        for p in mut s.peers {
+            if p.publicKey == edit.publicKey {
+                p.name = edit.name.clone()
+                return true
+            }
+        }
+        return false
+    }
+    if op == "rotate" {
+        for p in mut s.peers {
+            if p.name == data {
+                p.privateKey = call("gen","")
+                p.publicKey = call("pub",p.privateKey)
+                p.preSharedKey = call("psk","")
+                return true
+            }
+        }
+        return false
+    }
+    mutate(mut s,op,data)
+}
+
+// The first row contains the server public key and listen port. Peer endpoint,
+// byte counters and handshake times may change independently of desired state.
+fn matches(s: State, dump: str) -> bool {
+    let lines = dump.lines()
+    if lines.is_empty() || lines[0] != "${s.publicKey}\t${s.listen}" { return false }
+    let seen = Set.new<str>()
+    for i in 1..lines.len() {
+        let row = lines[i].split("\t")
+        if row.len() != 8 || !seen.insert(row[0].clone()) { return false }
+        let found = false
+        for p in s.peers {
+            if p.enabled && row[0] == p.publicKey {
+                let actual = row[3].split(",")
+                let expected = host_routes(p.address).split(", ")
+                if actual.len() != expected.len() { return false }
+                for route in expected {
+                    let .Some(c) = cidr(route) else { return false }
+                    if !actual.contains("${c.text()}/${c.bits}") { return false }
+                }
+                found = true
+            }
+        }
+        if !found { return false }
+    }
+    for p in s.peers {
+        if p.enabled && !seen.contains(p.publicKey) { return false }
+    }
+    true
+}
+
+fn apply_state(s: State) -> bool needs { Linux } {
+    if !configure_interface(s.address) || call("apply",server(s)) != "ok" ||
+       call("up","") != "ok" { return false }
+    matches(s,call("stats",""))
+}
+
+fn read_peer(s: State, op: str, name: str) -> str {
+    for p in s.peers {
+        if p.name == name {
+            if op == "policy" {
+                return std.json.encode(Profile { publicKey: p.publicKey.clone(),
+                    allowed: p.allowed.clone(), dns: p.dns.clone() })
+            }
+            if p.enabled && (op == "config" || op == "qr") { return client(s,p) }
+        }
+    }
+    ""
+}
+
+fn serve(mut s: State) -> bool needs { Linux } {
+    if !apply_state(s) { return false }
+    loop {
+        let request = call("next","")
+        if request.is_empty() { return false }
+        let result = ""
+        if request == "api" { result = dashboard(s) }
+        else if request == "health" {
+            if matches(s,call("stats","")) { result = "ok" }
+        } else if request == "reconcile/apply" {
+            if apply_state(s) { result = "ok" }
+        } else if request == "backup/create" {
+            result = call("local-backup",std.json.encode(s))
+        } else {
+            let split = request.find("/") ?? request.len()
+            if split < request.len() {
+                let op = request[0..split].clone()
+                let data = request[split+1..request.len()].clone()
+                if op == "config" || op == "qr" || op == "policy" {
+                    result = read_peer(s,op,data)
+                } else {
+                    let candidate = s.clone()
+                    if change(mut candidate,op,data) && valid(candidate) {
+                        let encoded = std.json.encode(candidate)
+                        // Publish intent first. Never acknowledge until the live
+                        // change is confirmed. Restart replays durable intent.
+                        if encoded.len() < 262144 && call("save",encoded) == "ok" {
+                            if server(candidate) != server(s) && !apply_state(candidate) { return false }
+                            s = move candidate
+                            result = "ok"
+                        }
+                    }
+                }
+            }
+        }
+        if call("reply",result) != "ok" { return false }
+    }
+}
+
+test "detect drift in the interface and peer routes" {
+    let s = State { version: 2, address: "10.8.0.1/24", listen: 51820,
+        endpoint: "example.org:443", allowed: "10.8.0.0/24", dns: "-",
+        privateKey: "", publicKey: "server", peers: [
+            Peer { name: "alpha", address: "10.8.0.2", privateKey: "", publicKey: "peer", preSharedKey: "", enabled: true }
+        ] }
+    let row = "peer\t-\t-\t10.8.0.2/32\t0\t0\t0\toff"
+    assert matches(s,"server\t51820\n$row")
+    assert !matches(s,"server\t51821\n$row")
+    assert !matches(s,"server\t51820")
+    assert !matches(s,"server\t51820\n$row\n$row")
+    assert !matches(s,"server\t51820\n${row.replace("/32","/24")}")
+}

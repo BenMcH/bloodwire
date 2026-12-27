@@ -43,3 +43,22 @@ docker exec bloodwire /bloodwire backup /data/state /data/backup.json
 ## Native service
 
 The [systemd unit](bloodwire.service) expects a root-owned executable in `/usr/local/bin` and an initialized `/var/lib/bloodwire` directory. Install the dynamic dependencies from the main README. The service needs access to the host network namespace and will manage bw0 there. Validate on a dedicated VM before enabling it. The unit deliberately leaves interface teardown to the administrator. Stop the manager before offline configuration changes. The service file has been syntax-checked only.
+
+## Operating the manager
+
+Authenticated GET /health returns 200 when the kernel server public key, port, active peer identities and host routes match desired state. It returns 503 on drift. This is a configuration check, not proof of connectivity. Authenticated POST /reconcile with body `apply` and header `X-Bloodwire: 1` reapplies state after the ownership check. Unknown peers on the owned link are removed. The manager never silently adopts a foreign bw0.
+
+Use `bloodwire reset-admin DIR` with the service stopped to replace the random password. The old password stops working on restart. The HTTP worker rejects mismatched browser origins and returns 429 after ten failed logins per 30-second window. A correct password still works. Keep SSH or another trusted encrypted access boundary in front of the loopback listener. The single admin can rotate peer identities. Rotation invalidates the old client profile immediately, and requires reinstalling the new one. Named manual backups are owner-only files inside DIR. Move them off-host securely and prune them separately.
+
+## Explicit forwarding policy
+
+The optional native command below prints an nftables batch. It has no network side effects. Review it and run nft in the same network namespace as bw0. The scratch image does not contain nft. A separate network administrator remains responsible for enabling forwarding in that namespace, return routes, local service protection and WAN exposure. Existing firewall chains can still deny traffic.
+
+```sh
+bloodwire firewall eth0 routed isolated 192.168.50.0/24,fd42:1234::/64 > bloodwire.nft
+nft --check --file bloodwire.nft
+# After reviewing the policy in the target VM
+nft --file bloodwire.nft
+```
+
+The modes are `routed` or `nat4` (IPv4 masquerading only), and `isolated` or `mesh` (peer-to-peer forwarding). The final argument is the permitted list of destination CIDRs through that uplink. Other forwarded traffic involving bw0 is denied except for established replies. The generated batch creates an exclusive inet bloodwire table and refuses a name collision. Remove only that table with `nft delete table inet bloodwire` if retiring this policy. Removing it also removes its restrictions.

@@ -11,6 +11,8 @@ test: all
 	python3 tests/legacy.py
 	bash tests/tunnel.sh
 	bash tests/dual.sh
+	bash tests/admin.sh
+	bash tests/firewall.sh
 clean:
 	rm -f dashboard.h bloodwire libbloodwire.a bw.h
 

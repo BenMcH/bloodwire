@@ -4,7 +4,6 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
-#include <sys/socket.h>
 #include <libgen.h>
 #include <linux/capability.h>
 #include <microhttpd.h>
@@ -20,9 +19,11 @@
 #include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #define LIMIT (256 * 1024)
@@ -85,7 +86,7 @@ static bool snapshot(const char *path) {
   close(file);
   return ok && put(state);
 }
-static bool backup(char *path) {
+static bool backup(char *path, const char *contents) {
   char *copy = strdup(path);
   if (!copy)
     return false;
@@ -96,7 +97,7 @@ static bool backup(char *path) {
   char tmp[48];
   snprintf(tmp, sizeof tmp, ".bloodwire-%08x", randombytes_random());
   bool ok = false;
-  if (!fchdir(fd) && writefile(tmp, state)) {
+  if (!fchdir(fd) && writefile(tmp, contents)) {
     ok = !link(tmp, basename(path));
     unlink(tmp);
     if (fsync(fd))
@@ -258,6 +259,18 @@ static enum MHD_Result handle(void *cls, struct MHD_Connection *c,
   if (!host || (!EQ(host, "127.0.0.1:51821") && !EQ(host, "localhost:51821")))
     return MHD_NO;
   if (!*ctx) {
+    // Single MHD event loop. Limit failed attempts without delaying valid
+    // users.
+    static time_t window;
+    static unsigned failures;
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now))
+      return MHD_NO;
+    if (now.tv_sec - window >= 30) {
+      window = now.tv_sec;
+      failures = 0;
+    }
+
     char *pass = NULL, *user = MHD_basic_auth_get_username_password(c, &pass);
     bool ok = user && EQ(user, "admin") && pass && strlen(pass) == 64 &&
               !sodium_memcmp(pass, password, 64);
@@ -265,8 +278,12 @@ static enum MHD_Result handle(void *cls, struct MHD_Connection *c,
       MHD_free(user);
     if (pass)
       MHD_free(pass);
-    if (!ok)
+    if (!ok) {
+      if (failures >= 10)
+        return respond(c, 429, "text/plain", "Try again later");
+      ++failures;
       return respond(c, 401, "text/plain", "Authentication required");
+    }
     *ctx = calloc(1, sizeof(struct request));
     return *ctx ? MHD_YES : MHD_NO;
   }
@@ -282,14 +299,24 @@ static enum MHD_Result handle(void *cls, struct MHD_Connection *c,
   char msg[1040];
   if (EQ(method, "GET") && EQ(url, "/"))
     return respond(c, 200, "text/html; charset=utf-8", (char *)ui_index_html);
-  if (EQ(method, "GET") && EQ(url, "/api"))
+  if (EQ(method, "GET") && EQ(url, "/health"))
+    strcpy(msg, "health");
+  else if (EQ(method, "GET") && EQ(url, "/api"))
     strcpy(msg, "api");
   else {
     const char *header =
         MHD_lookup_connection_value(c, MHD_HEADER_KIND, "X-Bloodwire");
-    if (!EQ(method, "POST") || !header || !EQ(header, "1") || !req->size ||
-        !(EQ(url, "/config") || EQ(url, "/qr") || EQ(url, "/add") ||
-          EQ(url, "/profile") || EQ(url, "/policy") || EQ(url, "/revoke") || EQ(url, "/pause") || EQ(url, "/resume")))
+    const char *origin =
+        MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Origin");
+    char expected[64];
+    snprintf(expected, sizeof expected, "http://%s", host);
+    if ((origin && !EQ(origin, expected)) || !EQ(method, "POST") || !header ||
+        !EQ(header, "1") || !req->size ||
+        !(EQ(url, "/rename") || EQ(url, "/rotate") || EQ(url, "/settings") ||
+          EQ(url, "/backup") || EQ(url, "/reconcile") || EQ(url, "/config") ||
+          EQ(url, "/qr") || EQ(url, "/add") || EQ(url, "/profile") ||
+          EQ(url, "/policy") || EQ(url, "/revoke") || EQ(url, "/pause") ||
+          EQ(url, "/resume")))
       return respond(c, 403, "text/plain", "Forbidden");
     snprintf(msg, sizeof msg, "%s/%s", url + 1, req->name);
   }
@@ -297,7 +324,8 @@ static enum MHD_Result handle(void *cls, struct MHD_Connection *c,
     return MHD_NO;
   ssize_t n = recv(channel, output, LIMIT - 1, 0);
   if (n <= 0 || output[0] != '1')
-    return respond(c, 400, "text/plain", "Request rejected");
+    return respond(c, EQ(url, "/health") ? 503 : 400, "text/plain",
+                   "Request rejected");
   memmove(output, output + 1, n - 1);
   output[n - 1] = 0;
   if (EQ(url, "/qr"))
@@ -370,6 +398,22 @@ static bool dispatch(char *op, char *s) {
     return sodium_init() >= 0 && !setrlimit(RLIMIT_CORE, &r) &&
            !prctl(PR_SET_DUMPABLE, 0);
   }
+  if (EQ(op, "print"))
+    return write(1, s, strlen(s)) == (ssize_t)strlen(s);
+  if (EQ(op, "reset-admin")) {
+    unsigned char key[32];
+    char hex[65], temp[48];
+    randombytes_buf(key, sizeof key);
+    sodium_bin2hex(hex, sizeof hex, key, sizeof key);
+    snprintf(temp, sizeof temp, ".admin-%08x", randombytes_random());
+    if (!writefile(temp, hex))
+      return false;
+    if (rename(temp, "admin")) {
+      unlink(temp);
+      return false;
+    }
+    return !fsync(dir);
+  }
   if (EQ(op, "open") || EQ(op, "create"))
     return directory(s, EQ(op, "create"));
   if (EQ(op, "fork"))
@@ -378,8 +422,14 @@ static bool dispatch(char *op, char *s) {
     return load("state.json", state) && put(state);
   if (EQ(op, "snapshot"))
     return snapshot(s);
+  if (EQ(op, "local-backup")) {
+    char name[80];
+    snprintf(name, sizeof name, "backup-%lld-%08x.json", (long long)time(NULL),
+             randombytes_random());
+    return backup(name, s) && put(name);
+  }
   if (EQ(op, "backup"))
-    return backup(s);
+    return backup(s, state);
   if (EQ(op, "file"))
     return load(s, output);
   if (EQ(op, "save"))
@@ -403,7 +453,8 @@ static bool dispatch(char *op, char *s) {
     if (!managed_index)
       return put("absent");
     return RUN(WG, "show", DEV, "public-key") &&
-           tool("", (char *[]){IP, "-j", "link", "show", "dev", DEV, NULL}, true);
+           tool("", (char *[]){IP, "-j", "link", "show", "dev", DEV, NULL},
+                true);
   }
   if (EQ(op, "create-link")) {
     if (!RUN(IP, "link", "add", DEV, "type", "wireguard") ||
@@ -431,12 +482,26 @@ static bool dispatch(char *op, char *s) {
   if (EQ(op, "stats")) {
     if (!tool("", (char *[]){WG, "show", DEV, "dump", NULL}, true))
       return false;
-    // Strip interface data and mask PSKs before passing counters to Blood.
+    // Keep public identity and listen port. Strip private keys and PSKs.
     char *rows = strchr(output, '\n');
-    if (!rows)
-      return put("empty");
-    memmove(output, rows + 1, strlen(rows + 1) + 1);
-    for (char *line = output; line;) {
+    char *pub = strchr(output, '\t');
+    if (!pub)
+      return false;
+    ++pub;
+    char *port = strchr(pub, '\t');
+    if (!port)
+      return false;
+    char *endport = strchr(port + 1, '\t');
+    if (!endport || (rows && endport > rows))
+      return false;
+    size_t len = endport - pub;
+    memmove(output, pub, len);
+    if (!rows) {
+      output[len] = 0;
+      return true;
+    }
+    memmove(output + len, rows, strlen(rows) + 1);
+    for (char *line = output + len + 1; line;) {
       char *tab = strchr(line, '\t');
       if (!tab)
         return false;
@@ -454,6 +519,9 @@ static bool dispatch(char *op, char *s) {
     if (n < 1 || n > 1039 || memchr(output, 0, n))
       return false;
     output[n] = 0;
+    for (ssize_t i = 0; i < n; i++)
+      if ((unsigned char)output[i] >= 128)
+        return put("invalid");
     return true;
   }
   if (EQ(op, "reply")) {

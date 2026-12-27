@@ -13,7 +13,7 @@ make
 make test
 ```
 
-Tests need Bash, Python 3, curl, ping, wg-quick, util-linux and enabled unprivileged user and network namespaces. The tunnel test enters a new user and network namespace before any network setup. A second network namespace holds the ordinary client. All keys are synthetic. For QR round-trip verification also install rsvg-convert, Pillow and zxing-cpp for Python and run `CHECK_QR=1 make test`.
+Tests need Bash, Python 3, curl, ping, nftables, wg-quick, util-linux and enabled unprivileged user and network namespaces. The tunnel test enters a new user and network namespace before any network setup. A second network namespace holds the ordinary client. All keys are synthetic. For QR round-trip verification also install rsvg-convert, Pillow and zxing-cpp for Python and run `CHECK_QR=1 make test`.
 
 ## Static container
 

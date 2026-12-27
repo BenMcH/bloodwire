@@ -1,0 +1,33 @@
+namespace bloodwire
+
+// Explicit, standalone nft batch. Never flush other tables. Only packets
+// entering or leaving bw0 are filtered. Local services remain host policy.
+fn policy(uplink: str, mode: str, peers: str, destinations: str) -> str {
+    if uplink.is_empty() || uplink.len() > 15 || !valid_name(uplink) || uplink == "bw0" ||
+       (mode != "nat4" && mode != "routed") || (peers != "isolated" && peers != "mesh") ||
+       !valid_routes(destinations) { return "" }
+    let result = "create table inet bloodwire\n"
+    result.push("add chain inet bloodwire forward { type filter hook forward priority filter; policy accept; }\n")
+    let peer_action = if peers == "mesh" { "accept" } else { "drop" }
+    let rule = "add rule inet bloodwire forward"
+    result.push("$rule iifname \"bw0\" oifname \"bw0\" $peer_action\n")
+    result.push("$rule iifname \"$uplink\" oifname \"bw0\" ct state established,related accept\n")
+    for route in destinations.split(",") {
+        let family = if route.contains(":") { "ip6" } else { "ip" }
+        result.push("$rule iifname \"bw0\" oifname \"$uplink\" $family daddr $route accept\n")
+    }
+    result.push("$rule iifname \"bw0\" drop\n$rule oifname \"bw0\" drop\n")
+    if mode == "nat4" {
+        result.push("add chain inet bloodwire egress { type nat hook postrouting priority srcnat; policy accept; }\n")
+        result.push("add rule inet bloodwire egress iifname \"bw0\" oifname \"$uplink\" meta nfproto ipv4 masquerade\n")
+    }
+    result
+}
+
+test "firewall policy uses explicit addresses and isolates by default when requested" {
+    let p = policy("eth0","routed","isolated","192.168.0.0/16,fd00::/8")
+    assert p.contains("ip6 daddr fd00::/8")
+    assert !p.contains("masquerade")
+    assert policy("eth0;flush","nat4","mesh","0.0.0.0/0").is_empty()
+    assert policy("eth0","nat4","mesh","10.0.0.0/33").is_empty()
+}

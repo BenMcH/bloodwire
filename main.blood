@@ -68,6 +68,8 @@ struct Row {
 
 @derive(std.Json)
 struct Dashboard {
+    listen: u64
+    healthy: bool
     address: str
     endpoint: str
     dns: str
@@ -78,7 +80,7 @@ struct Dashboard {
 
 fn dashboard(s: State) -> str needs { Linux } {
     let dump = call("stats","")
-    if dump.is_empty() { return "" }
+
     let stats = dump.lines()
     let rows = Vec.new<Row>()
     for p in s.peers {
@@ -93,7 +95,7 @@ fn dashboard(s: State) -> str needs { Linux } {
         }
         rows.push(move row)
     }
-    std.json.encode(Dashboard { address: s.address.clone(), endpoint: s.endpoint.clone(), dns: s.dns.clone(), allowed: s.allowed.clone(), publicKey: s.publicKey.clone(), peers: move rows })
+    std.json.encode(Dashboard { listen: s.listen, healthy: matches(s,dump), address: s.address.clone(), endpoint: s.endpoint.clone(), dns: s.dns.clone(), allowed: s.allowed.clone(), publicKey: s.publicKey.clone(), peers: move rows })
 }
 
 @derive(std.Json)
@@ -141,52 +143,16 @@ fn mutate(mut s: State, op: str, name: str) -> bool needs { Linux } {
     true
 }
 
-fn serve(mut s: State) -> bool needs { Linux } {
-    if !configure_interface(s.address) || call("apply",server(s)) != "ok" || call("up","") != "ok" { return false }
-    loop {
-        let request = call("next","")
-        if request.is_empty() { return false }
-        let parts = request.split("/")
-        let result = ""
-        if request == "api" { result = dashboard(s) }
-        else if request.starts_with("profile/") {
-            let candidate = s.clone()
-            if change_profile(mut candidate,request[8..request.len()]) && valid(candidate) {
-                if call("save",std.json.encode(candidate)) != "ok" { return false }
-                s = move candidate
-                result = "ok"
-            }
-        }
-        else if parts.len() == 2 {
-            let op = parts[0].clone()
-            let name = parts[1].clone()
-            if op == "policy" {
-                for p in s.peers {
-                    if p.name == name {
-                        result = std.json.encode(Profile { publicKey: p.publicKey.clone(),
-                            allowed: p.allowed.clone(), dns: p.dns.clone() })
-                    }
-                }
-            } else if op == "config" || op == "qr" {
-                for p in s.peers {
-                    if p.enabled && p.name == name { result = client(s,p) }
-                }
-            } else {
-                let candidate = s.clone()
-                if mutate(mut candidate,op,name) && valid(candidate) {
-                    if call("save",std.json.encode(candidate)) != "ok" || call("apply",server(candidate)) != "ok" { return false }
-                    s = move candidate
-                    result = "ok"
-                }
-            }
-        }
-        if call("reply",result) != "ok" { return false }
-    }
-}
-
 fn run(a: Vec<str>) -> bool needs { Linux } {
     if a.len() < 2 { return false }
     let cmd = a[0].clone()
+    if cmd == "firewall" && a.len() == 5 {
+        let plan = policy(a[1],a[2],a[3],a[4])
+        return !plan.is_empty() && call("print",plan) == "ok"
+    }
+    if cmd == "reset-admin" && a.len() == 2 {
+        return call("open",a[1]) == "ok" && call("reset-admin","") == "ok"
+    }
     if cmd == "init" && a.len() >= 5 && a.len() <= 7 {
         let k = call("gen","")
         let pools = if a.len() >= 6 { a[5].clone() } else { "10.8.0.1/24" }
