@@ -103,3 +103,15 @@ Run `make && make image && IMAGE=bloodwire:local bash tests/idle.sh` for an opti
 | Docker image bytes | — | 2,043,496 | 174,738,886 |
 
 RSS is sampled from process stat counters and can double-count shared pages. CPU excludes short-lived subprocesses. The native executable excludes shared libraries and tools. The scratch image includes static ip and wg. These are idle observations, not sustained-load results.
+
+## Dashboard checks
+
+The first-peer wizard reviews the initialized server before creating a peer. The dashboard computes rates from per-key deltas in memory. Refreshing starts a new history. Settings can update advertised endpoints, the listen port and client defaults. The repair action is available for configuration drift. It requires confirmation and removes unmanaged peers on bw0.
+
+For an optional DOM integration test, install jsdom 26 in a temporary directory and use Node.js 22 or later. It drives the embedded frontend against an isolated manager, including setup, rename, rotation, port changes and a manual snapshot. This is a test-only dependency.
+
+```sh
+testdir=$(mktemp -d)
+npm install --prefix "$testdir" --ignore-scripts jsdom@26
+NODE_PATH="$testdir/node_modules" bash tests/dashboard.sh
+```

@@ -1222,6 +1222,243 @@
       scroll-behavior: auto !important;
     }
   }
+
+  /* Health / chips */
+  .iface-head-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .chip.is-healthy { background: var(--ok-soft); border-color: rgba(52, 211, 153, .28); color: #6ee7b7; }
+  .chip.is-unhealthy { background: var(--danger-soft); border-color: rgba(251, 113, 133, .3); color: #fda4af; }
+  .chip.is-unknown { background: rgba(255, 255, 255, .045); border-color: var(--border); color: var(--text-dim); }
+
+  /* Live traffic */
+  .traffic-card {
+    margin-bottom: 28px;
+    padding: 20px 22px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .traffic-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .traffic-head h2 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+  .traffic-head .section-sub { margin-top: 3px; font-size: 12.5px; }
+  .traffic-legend { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-dim); }
+  .traffic-key { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .traffic-key strong { color: #e9f7fb; font-family: var(--mono); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .traffic-key .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .traffic-key.is-rx .dot { background: var(--accent); }
+  .traffic-key.is-tx .dot { background: #a78bfa; }
+  .traffic-chart-wrap {
+    position: relative;
+    height: 148px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: rgba(2, 10, 15, .45);
+    overflow: hidden;
+  }
+  .traffic-chart { width: 100%; height: 100%; display: block; }
+  .traffic-grid-line { stroke: rgba(125, 200, 220, .11); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .traffic-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .traffic-line.is-rx { stroke: var(--accent); }
+  .traffic-line.is-tx { stroke: #a78bfa; }
+  .traffic-area { stroke: none; }
+  .traffic-area.is-rx { fill: rgba(34, 211, 238, .12); }
+  .traffic-area.is-tx { fill: rgba(167, 139, 250, .1); }
+  .traffic-dot.is-rx { fill: var(--accent); }
+  .traffic-dot.is-tx { fill: #a78bfa; }
+  .traffic-empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 12.5px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .traffic-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  /* Backup panel */
+  .backup-panel {
+    margin-top: 28px;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .backup-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .backup-head h2 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.015em; }
+  .backup-grid {
+    display: grid;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .backup-action, .backup-recovery { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .backup-action h3, .backup-recovery h3 { margin: 0; font-size: 13.5px; font-weight: 650; color: var(--text); }
+  .backup-action-row { display: flex; gap: 9px; flex-wrap: wrap; }
+  .backup-result {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 11px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: rgba(2, 10, 15, .45);
+    min-width: 0;
+  }
+  .backup-result .micro-label { margin-bottom: 0; }
+  .backup-result-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .backup-result code {
+    flex: 1;
+    min-width: 0;
+    font-size: 12.5px;
+    color: #c7e4ed;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
+  .backup-pre { max-height: 220px; font-size: 12px; line-height: 1.6; }
+  .backup-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--text-dim); line-height: 1.5; }
+  .backup-steps li { overflow-wrap: anywhere; }
+
+  /* Settings & diagnostics */
+  .modal.modal-settings { width: min(620px, calc(100vw - 28px)); }
+  .settings-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); gap: 14px; align-items: start; }
+  .diag-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: rgba(2, 10, 15, .45);
+  }
+  .diag-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .diag-head .card-eyebrow svg { width: 14px; height: 14px; }
+  .diag-list { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+  .diag-row { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; min-width: 0; }
+  .diag-row dt { flex: 0 0 auto; max-width: 45%; font-size: 12px; color: var(--muted); }
+  .diag-row dd { margin: 0; flex: 1; min-width: 0; text-align: right; font-family: var(--mono); font-size: 12px; line-height: 1.45; color: #d3eaf1; overflow-wrap: anywhere; }
+  .diag-panel .hint { line-height: 1.5; }
+
+  /* Rotate / rename / wizard */
+  .peer-actions { flex-wrap: wrap; }
+  .peer-actions .btn[data-action="rename"], .peer-actions .btn[data-action="rotate"] { flex: 0 1 auto; padding-left: 9px; padding-right: 9px; }
+  .wizard-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .wizard-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: rgba(3, 12, 18, .4);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    min-width: 0;
+  }
+  .wizard-step-num {
+    width: 21px; height: 21px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .wizard-step.is-active { border-color: rgba(34, 211, 238, .35); background: rgba(34, 211, 238, .08); color: #a5f3fc; }
+  .wizard-step.is-active .wizard-step-num { border-color: rgba(34, 211, 238, .5); background: rgba(34, 211, 238, .16); }
+  .wizard-step.is-done { color: var(--text-dim); border-color: rgba(52, 211, 153, .24); }
+  .wizard-step.is-done .wizard-step-num { border-color: rgba(52, 211, 153, .4); background: var(--ok-soft); color: #6ee7b7; }
+  .wizard-panel { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
+  .notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 11px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: rgba(34, 211, 238, .07);
+    color: #cffafe;
+    font-size: 12.5px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .notice svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--accent); }
+  .notice.is-warn { border-color: rgba(251, 191, 36, .3); background: rgba(251, 191, 36, .08); color: #fde68a; }
+  .notice.is-warn svg { color: var(--warn); }
+  .wizard-summary {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .wizard-summary > div {
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: rgba(3, 12, 18, .4);
+  }
+  .wizard-summary dt { font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .wizard-summary dd { margin: 4px 0 0; font-family: var(--mono); font-size: 12.5px; line-height: 1.45; color: #d3eaf1; overflow-wrap: anywhere; }
+  .wizard-success { display: flex; align-items: flex-start; gap: 12px; }
+  .wizard-success-icon {
+    width: 38px; height: 38px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 11px;
+    background: var(--ok-soft);
+    border: 1px solid rgba(52, 211, 153, .28);
+    color: #6ee7b7;
+  }
+  .wizard-success-icon svg { width: 20px; height: 20px; }
+  .wizard-success h3 { margin: 0; font-size: 15px; font-weight: 650; }
+  .wizard-success p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-dim); overflow-wrap: anywhere; }
+  .wizard-success strong { color: var(--text); }
+
+  @media (max-width: 720px) {
+    .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .backup-grid { grid-template-columns: minmax(0, 1fr); }
+    .settings-grid { grid-template-columns: minmax(0, 1fr); }
+    .traffic-card { padding: 17px 16px 14px; }
+    .backup-panel { padding: 17px 16px; }
+  }
+  @media (max-width: 560px) {
+    .wizard-summary { grid-template-columns: minmax(0, 1fr); }
+    .wizard-steps { grid-template-columns: minmax(0, 1fr); }
+    .wizard-step { padding: 6px 9px; }
+    .traffic-chart-wrap { height: 124px; }
+    .diag-row { flex-direction: column; gap: 2px; }
+    .diag-row dt { max-width: none; }
+    .diag-row dd { text-align: left; }
+  }
 </style>
 </head>
 <body>
@@ -1255,6 +1492,9 @@
         </span>
         <span id="updated-text" class="updated-text" aria-live="off"></span>
       </div>
+      <button id="settings-btn" class="icon-btn" type="button" aria-label="Settings and routing diagnostics" title="Settings &amp; diagnostics">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+      </button>
       <button id="refresh-btn" class="icon-btn" type="button" aria-label="Refresh dashboard" title="Refresh now">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20v-4h-4"/></svg>
       </button>
@@ -1341,7 +1581,10 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v6c0 4.4 3.2 7.7 7.5 9 4.3-1.3 7.5-4.6 7.5-9V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg>
             Interface
           </div>
-          <span class="chip">WireGuard</span>
+          <div class="iface-head-right">
+            <span id="iface-health" class="chip is-unknown">Unknown</span>
+            <span class="chip">WireGuard</span>
+          </div>
         </div>
         <div class="address-block">
           <div class="micro-label">Address</div>
@@ -1384,6 +1627,12 @@
             <div class="micro-label" id="iface-allowed-label">Allowed IPs</div>
             <div class="meta-value-row">
               <span id="iface-allowed" class="meta-value">—</span>
+            </div>
+          </div>
+          <div class="meta-item">
+            <div class="micro-label">Local UDP port</div>
+            <div class="meta-value-row">
+              <span id="iface-listen" class="meta-value">—</span>
             </div>
           </div>
         </div>
@@ -1429,6 +1678,27 @@
       </div>
     </section>
 
+    <section class="card traffic-card" aria-labelledby="traffic-title">
+      <div class="traffic-head">
+        <div>
+          <h2 id="traffic-title">Live traffic</h2>
+          <p class="section-sub">Interface throughput from polling deltas. History stays in this browser tab only.</p>
+        </div>
+        <div class="traffic-legend" aria-label="Traffic rates">
+          <span class="traffic-key is-rx"><span class="dot" aria-hidden="true"></span>Received <strong id="traffic-rx-rate">0 B/s</strong></span>
+          <span class="traffic-key is-tx"><span class="dot" aria-hidden="true"></span>Sent <strong id="traffic-tx-rate">0 B/s</strong></span>
+        </div>
+      </div>
+      <div class="traffic-chart-wrap">
+        <svg id="traffic-chart" class="traffic-chart" viewBox="0 0 600 140" preserveAspectRatio="none" role="img" aria-label="Live traffic rate history"></svg>
+        <div id="traffic-empty" class="traffic-empty">Collecting samples…</div>
+      </div>
+      <div class="traffic-foot">
+        <span id="traffic-window">Waiting for the next poll</span>
+        <span>Rates update every 5 seconds</span>
+      </div>
+    </section>
+
     <section id="peers" class="peers-section" aria-labelledby="peers-title">
       <div class="section-head">
         <div>
@@ -1456,6 +1726,51 @@
         <h3 id="empty-title">No peers yet</h3>
         <p id="empty-desc">Add your first peer to generate its WireGuard configuration and QR code.</p>
         <button id="empty-action" class="btn btn-primary" type="button" data-mode="add">Add peer</button>
+      </div>
+    </section>
+
+    <section class="card backup-panel" aria-labelledby="backup-title">
+      <div class="backup-head">
+        <div>
+          <h2 id="backup-title">Backup &amp; recovery</h2>
+          <p class="section-sub">Create a server-side snapshot now, or use the offline CLI steps to back up or recover.</p>
+        </div>
+        <span class="chip is-unhealthy">Contains private keys</span>
+      </div>
+      <div class="backup-grid">
+        <div class="backup-action">
+          <h3>Online snapshot</h3>
+          <p class="hint">Asks the running manager to write a validated snapshot on the server. Only the filename is returned here — keys are never sent to this page.</p>
+          <div class="backup-action-row">
+            <button id="backup-create" class="btn btn-primary" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+              Create snapshot
+            </button>
+          </div>
+          <div id="backup-result-wrap" class="backup-result" hidden>
+            <span class="micro-label">Snapshot file</span>
+            <div class="backup-result-row">
+              <code id="backup-result"></code>
+              <button id="backup-copy" class="icon-btn icon-btn-sm" type="button" aria-label="Copy snapshot filename" title="Copy filename">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+              </button>
+            </div>
+          </div>
+          <div id="backup-error" class="form-error" role="alert" hidden></div>
+        </div>
+        <div class="backup-recovery">
+          <h3>Offline CLI recovery</h3>
+          <p class="hint">Stop the manager before offline CLI changes. Snapshots contain every client private key and are not encrypted; store them on trusted media and encrypt off-host.</p>
+          <pre class="config-pre backup-pre"># Stop the manager, then create an offline backup:
+bloodwire backup /var/lib/bloodwire /secure/bloodwire-backup.json
+# Restore into a new directory (fresh admin password):
+bloodwire restore /var/lib/bloodwire-recovered /secure/bloodwire-backup.json</pre>
+          <ol class="backup-steps">
+            <li>Keep the original directory for rollback until the restored instance is verified.</li>
+            <li>Review restored peers before serving — older snapshots can reauthorize revoked devices.</li>
+            <li>Run the restored directory in a clean VM or namespace without an existing interface.</li>
+          </ol>
+        </div>
       </div>
     </section>
   </div>
@@ -1620,6 +1935,190 @@
   </div>
 </dialog>
 
+<!-- Settings / diagnostics dialog -->
+<dialog id="settings-dialog" class="modal modal-settings" aria-labelledby="settings-title">
+  <form id="settings-form" class="modal-card" novalidate>
+    <div class="modal-head">
+      <div class="modal-head-icon accent" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+      </div>
+      <div class="modal-head-text">
+        <h2 id="settings-title">Settings &amp; diagnostics</h2>
+        <p>Check routing health and update the server endpoint, listener, and client defaults.</p>
+      </div>
+      <button type="button" class="icon-btn modal-close" data-close aria-label="Close dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="diag-panel">
+        <div class="diag-head">
+          <span class="card-eyebrow">Routing diagnostics</span>
+          <span id="diag-health" class="chip is-unknown">Unknown</span>
+        </div>
+        <dl class="diag-list">
+          <div class="diag-row"><dt>Public endpoint</dt><dd id="diag-endpoint">—</dd></div>
+          <div class="diag-row"><dt>Local UDP port</dt><dd id="diag-listen">—</dd></div>
+          <div class="diag-row"><dt>Client AllowedIPs</dt><dd id="diag-allowed">—</dd></div>
+          <div class="diag-row"><dt>DNS</dt><dd id="diag-dns">—</dd></div>
+          <div class="diag-row"><dt>Active peers</dt><dd id="diag-peers">—</dd></div>
+        </dl>
+        <p id="diag-note" class="hint"></p>
+        <button id="reconcile" type="button" class="btn btn-sm" hidden>Reapply saved configuration</button>
+      </div>
+      <div class="settings-grid">
+        <div class="field">
+          <label for="settings-endpoint">Public endpoint</label>
+          <input id="settings-endpoint" type="text" maxlength="255" autocomplete="off" spellcheck="false" required placeholder="vpn.example.org:51820" aria-describedby="settings-endpoint-hint">
+          <p id="settings-endpoint-hint" class="hint">Hostname or IP and UDP port clients dial.</p>
+        </div>
+        <div class="field">
+          <label for="settings-listen">Local UDP listen port</label>
+          <input id="settings-listen" type="number" min="1" max="65535" step="1" inputmode="numeric" required placeholder="51820" aria-describedby="settings-listen-hint">
+          <p id="settings-listen-hint" class="hint">Must be free on this server.</p>
+        </div>
+      </div>
+      <div class="field">
+        <label for="settings-allowed">Default client AllowedIPs</label>
+        <input id="settings-allowed" type="text" maxlength="512" autocomplete="off" spellcheck="false" required aria-describedby="settings-allowed-hint">
+        <p id="settings-allowed-hint" class="hint">Comma-separated CIDRs clients route through the tunnel, e.g. 0.0.0.0/0,::/0.</p>
+      </div>
+      <div class="field">
+        <label for="settings-dns">Default DNS servers</label>
+        <input id="settings-dns" type="text" maxlength="160" autocomplete="off" spellcheck="false" required aria-describedby="settings-dns-hint">
+        <p id="settings-dns-hint" class="hint">Comma-separated resolver IPs, or a dash (-) to omit DNS.</p>
+      </div>
+      <p class="hint">Changing these values affects newly downloaded client configurations. Existing devices keep their installed profiles until updated.</p>
+      <div id="settings-error" class="form-error" role="alert" hidden></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button id="settings-save" type="submit" class="btn btn-primary">Save settings</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Rotate keys dialog -->
+<dialog id="rotate-dialog" class="modal" aria-labelledby="rotate-title">
+  <form id="rotate-form" class="modal-card">
+    <div class="modal-head">
+      <div class="modal-head-icon danger" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M21 13a9 9 0 1 1-2.64-6.36L21 8"/></svg>
+      </div>
+      <div class="modal-head-text">
+        <h2 id="rotate-title">Rotate peer keys?</h2>
+        <p>This immediately invalidates the existing client configuration.</p>
+      </div>
+      <button type="button" class="icon-btn modal-close" data-close aria-label="Close dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="revoke-copy">Rotate keys for <strong id="rotate-name"></strong>? Its current configuration and QR code stop working immediately, and the device loses access until you download and install the new profile.</p>
+      <div id="rotate-error" class="form-error" role="alert" hidden></div>
+    </div>
+    <div class="modal-foot">
+      <button id="rotate-cancel" type="button" class="btn" data-close>Cancel</button>
+      <button id="rotate-submit" type="submit" class="btn btn-danger">Rotate keys</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Rename dialog -->
+<dialog id="rename-dialog" class="modal" aria-labelledby="rename-title">
+  <form id="rename-form" class="modal-card" novalidate>
+    <div class="modal-head">
+      <div class="modal-head-icon accent" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </div>
+      <div class="modal-head-text">
+        <h2 id="rename-title">Rename peer</h2>
+        <p>Update the name shown for this device without changing its keys.</p>
+      </div>
+      <button type="button" class="icon-btn modal-close" data-close aria-label="Close dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label for="rename-input">Peer name</label>
+        <input id="rename-input" name="name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="48" pattern="[A-Za-z0-9._\-]+" required aria-describedby="rename-hint rename-error">
+        <p id="rename-hint" class="hint">Use up to 48 letters, numbers, dots, underscores or hyphens.</p>
+      </div>
+      <div id="rename-error" class="form-error" role="alert" hidden></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button id="rename-save" type="submit" class="btn btn-primary">Save name</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- First peer onboarding wizard -->
+<dialog id="wizard-dialog" class="modal modal-wide" aria-labelledby="wizard-title">
+  <form id="wizard-form" class="modal-card" novalidate>
+    <div class="modal-head">
+      <div class="modal-head-icon accent" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v6c0 4.4 3.2 7.7 7.5 9 4.3-1.3 7.5-4.6 7.5-9V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg>
+      </div>
+      <div class="modal-head-text">
+        <h2 id="wizard-title">First peer setup</h2>
+        <p>Check the server, name your first device, then share its configuration.</p>
+      </div>
+      <button type="button" class="icon-btn modal-close" data-close aria-label="Close dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <ol class="wizard-steps" aria-label="Setup progress">
+        <li id="wizard-dot-1" class="wizard-step is-active"><span class="wizard-step-num">1</span>Check server</li>
+        <li id="wizard-dot-2" class="wizard-step"><span class="wizard-step-num">2</span>Name peer</li>
+        <li id="wizard-dot-3" class="wizard-step"><span class="wizard-step-num">3</span>Share config</li>
+      </ol>
+      <div id="wizard-step-1" class="wizard-panel">
+        <div id="wizard-health" class="notice"></div>
+        <dl class="wizard-summary">
+          <div><dt>Interface address</dt><dd id="wizard-address">—</dd></div>
+          <div><dt>Public endpoint</dt><dd id="wizard-endpoint">—</dd></div>
+          <div><dt>Local UDP port</dt><dd id="wizard-listen">—</dd></div>
+          <div><dt>Default routes</dt><dd id="wizard-allowed">—</dd></div>
+          <div><dt>DNS</dt><dd id="wizard-dns">—</dd></div>
+        </dl>
+        <p class="hint">Clients dial the public endpoint. Make sure UDP reaches this server before sharing a configuration.</p>
+      </div>
+      <div id="wizard-step-2" class="wizard-panel" hidden>
+        <div class="field">
+          <label for="wizard-name-input">Peer name</label>
+          <input id="wizard-name-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="48" pattern="[A-Za-z0-9._\-]+" placeholder="e.g. laptop-alice" required aria-describedby="wizard-name-hint wizard-error">
+          <p id="wizard-name-hint" class="hint">Use up to 48 letters, numbers, dots, underscores or hyphens.</p>
+        </div>
+        <div id="wizard-error" class="form-error" role="alert" hidden></div>
+        <p class="hint">A key pair and private tunnel address will be generated on the server for this device.</p>
+      </div>
+      <div id="wizard-step-3" class="wizard-panel" hidden>
+        <div class="wizard-success">
+          <span class="wizard-success-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg>
+          </span>
+          <div>
+            <h3>Peer ready</h3>
+            <p><strong id="wizard-created-name"></strong> was added. Open its configuration or QR code to install it on the device.</p>
+          </div>
+        </div>
+        <p class="hint">Configuration files and QR codes contain the device private key. Share them only over a trusted channel and never post them publicly.</p>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button id="wizard-skip" type="button" class="btn">Skip for now</button>
+      <button id="wizard-back" type="button" class="btn" hidden>Back</button>
+      <button id="wizard-next" type="button" class="btn btn-primary">Set up first peer</button>
+      <button id="wizard-create" type="submit" class="btn btn-primary" hidden>Create peer</button>
+      <button id="wizard-config" type="button" class="btn btn-primary" hidden>Show config &amp; QR</button>
+      <button id="wizard-finish" type="button" class="btn" hidden>Done</button>
+    </div>
+  </form>
+</dialog>
+
 <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
 
 <script>
@@ -1649,7 +2148,9 @@
     trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>',
     alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>',
-    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>'
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    rotate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2v6h-6"/><path d="M21 13a9 9 0 1 1-2.64-6.36L21 8"/></svg>'
   };
 
   var state = {
@@ -1663,8 +2164,28 @@
     error: null,
     adding: false,
     revoking: false,
+    rotating: false,
+    renaming: false,
+    savingSettings: false,
+    backingUp: false,
     pendingRevokeName: null,
+    pendingRotateName: null,
+    wizardAutoConsidered: false,
     initialHistory: ""
+  };
+
+  var traffic = {
+    maxSamples: 60,
+    samples: [],
+    prevRx: null,
+    prevTx: null,
+    prevTime: 0
+  };
+
+  var wizard = {
+    step: 1,
+    adding: false,
+    createdName: ""
   };
 
   var peerModal = {
@@ -1684,6 +2205,7 @@
     liveText: document.getElementById("live-text"),
     updatedText: document.getElementById("updated-text"),
     refreshBtn: document.getElementById("refresh-btn"),
+    settingsBtn: document.getElementById("settings-btn"),
     addBtn: document.getElementById("add-btn"),
     offlineBanner: document.getElementById("offline-banner"),
     offlineDetail: document.getElementById("offline-detail"),
@@ -1699,6 +2221,8 @@
     ifaceDns: document.getElementById("iface-dns"),
     ifaceAllowed: document.getElementById("iface-allowed"),
     ifaceAllowedLabel: document.getElementById("iface-allowed-label"),
+    ifaceListen: document.getElementById("iface-listen"),
+    ifaceHealth: document.getElementById("iface-health"),
     copyAddress: document.getElementById("copy-address"),
     copyKey: document.getElementById("copy-key"),
     copyEndpoint: document.getElementById("copy-endpoint"),
@@ -1707,6 +2231,16 @@
     summaryActive: document.getElementById("summary-active"),
     summaryRx: document.getElementById("summary-rx"),
     summaryTx: document.getElementById("summary-tx"),
+    trafficChart: document.getElementById("traffic-chart"),
+    trafficEmpty: document.getElementById("traffic-empty"),
+    trafficRxRate: document.getElementById("traffic-rx-rate"),
+    trafficTxRate: document.getElementById("traffic-tx-rate"),
+    trafficWindow: document.getElementById("traffic-window"),
+    backupCreate: document.getElementById("backup-create"),
+    backupResultWrap: document.getElementById("backup-result-wrap"),
+    backupResult: document.getElementById("backup-result"),
+    backupCopy: document.getElementById("backup-copy"),
+    backupError: document.getElementById("backup-error"),
     peerCount: document.getElementById("peer-count"),
     peerFilter: document.getElementById("peer-filter"),
     filterClear: document.getElementById("filter-clear"),
@@ -1726,6 +2260,57 @@
     revokeError: document.getElementById("revoke-error"),
     revokeSubmit: document.getElementById("revoke-submit"),
     revokeCancel: document.getElementById("revoke-cancel"),
+    rotateDialog: document.getElementById("rotate-dialog"),
+    rotateForm: document.getElementById("rotate-form"),
+    rotateName: document.getElementById("rotate-name"),
+    rotateError: document.getElementById("rotate-error"),
+    rotateSubmit: document.getElementById("rotate-submit"),
+    rotateCancel: document.getElementById("rotate-cancel"),
+    renameDialog: document.getElementById("rename-dialog"),
+    renameForm: document.getElementById("rename-form"),
+    renameInput: document.getElementById("rename-input"),
+    renameError: document.getElementById("rename-error"),
+    renameSave: document.getElementById("rename-save"),
+    settingsDialog: document.getElementById("settings-dialog"),
+    settingsForm: document.getElementById("settings-form"),
+    settingsEndpoint: document.getElementById("settings-endpoint"),
+    settingsListen: document.getElementById("settings-listen"),
+    settingsAllowed: document.getElementById("settings-allowed"),
+    settingsDns: document.getElementById("settings-dns"),
+    settingsError: document.getElementById("settings-error"),
+    settingsSave: document.getElementById("settings-save"),
+    diagHealth: document.getElementById("diag-health"),
+    diagEndpoint: document.getElementById("diag-endpoint"),
+    diagListen: document.getElementById("diag-listen"),
+    diagAllowed: document.getElementById("diag-allowed"),
+    diagDns: document.getElementById("diag-dns"),
+    diagPeers: document.getElementById("diag-peers"),
+    diagNote: document.getElementById("diag-note"),
+    wizardDialog: document.getElementById("wizard-dialog"),
+    wizardForm: document.getElementById("wizard-form"),
+    wizardDots: [
+      document.getElementById("wizard-dot-1"),
+      document.getElementById("wizard-dot-2"),
+      document.getElementById("wizard-dot-3")
+    ],
+    wizardStep1: document.getElementById("wizard-step-1"),
+    wizardStep2: document.getElementById("wizard-step-2"),
+    wizardStep3: document.getElementById("wizard-step-3"),
+    wizardHealth: document.getElementById("wizard-health"),
+    wizardAddress: document.getElementById("wizard-address"),
+    wizardEndpoint: document.getElementById("wizard-endpoint"),
+    wizardListen: document.getElementById("wizard-listen"),
+    wizardAllowed: document.getElementById("wizard-allowed"),
+    wizardDns: document.getElementById("wizard-dns"),
+    wizardNameInput: document.getElementById("wizard-name-input"),
+    wizardError: document.getElementById("wizard-error"),
+    wizardCreatedName: document.getElementById("wizard-created-name"),
+    wizardSkip: document.getElementById("wizard-skip"),
+    wizardBack: document.getElementById("wizard-back"),
+    wizardNext: document.getElementById("wizard-next"),
+    wizardCreate: document.getElementById("wizard-create"),
+    wizardConfig: document.getElementById("wizard-config"),
+    wizardFinish: document.getElementById("wizard-finish"),
     peerDialog: document.getElementById("peer-dialog"),
     peerModalAvatar: document.getElementById("peer-modal-avatar"),
     peerModalTitle: document.getElementById("peer-modal-title"),
@@ -1784,12 +2369,17 @@
         });
       });
     }
+    var rawListen = Number(source.listen);
+    var listen = isFinite(rawListen) && rawListen > 0 && rawListen <= 65535 ? Math.floor(rawListen) : 0;
     return {
       address: toText(source.address, "").trim(),
       endpoint: toText(source.endpoint, "").trim(),
       dns: toText(source.dns, "").trim(),
       allowed: source.allowed,
       publicKey: toText(source.publicKey, "").trim(),
+      listen: listen,
+      healthy: source.healthy === true,
+      healthKnown: typeof source.healthy === "boolean",
       peers: peers
     };
   }
@@ -2057,11 +2647,13 @@
       els.offlineBanner.hidden = true;
       els.dashboardView.hidden = false;
 
+      recordTraffic(state.data);
       renderDashboard();
       updateUpdatedText();
       setLiveState("live");
       if (recovered && state.hasLoadedOnce) toast("Connection restored", "success");
       state.hasLoadedOnce = true;
+      maybeAutoOpenWizard();
     } catch (err) {
       var message = (err && err.message) || "Unable to reach the server.";
       state.error = message;
@@ -2129,6 +2721,12 @@
     var allowedText = formatAllowed(data.allowed);
     setText(els.ifaceAllowed, allowedText, allowedText === "—");
     els.ifaceAllowed.title = allowedText;
+    setText(els.ifaceListen, data.listen ? String(data.listen) : "Not set", !data.listen);
+
+    var healthClass = !data.healthKnown ? "unknown" : data.healthy ? "healthy" : "unhealthy";
+    els.ifaceHealth.textContent = !data.healthKnown ? "Unknown" : data.healthy ? "Healthy" : "Unhealthy";
+    els.ifaceHealth.className = "chip is-" + healthClass;
+    els.ifaceHealth.title = !data.healthKnown ? "Health not reported" : data.healthy ? "Server reports a healthy interface" : "Server reports an unhealthy interface";
 
     els.copyAddress.disabled = !data.address;
     els.copyKey.disabled = !data.publicKey;
@@ -2137,6 +2735,7 @@
 
     updateSummary();
     renderPeers();
+    if (els.settingsDialog.open) renderDiagnostics();
   }
 
   function updateSummary() {
@@ -2181,9 +2780,9 @@
       els.peersEmpty.hidden = false;
       if (!peers.length) {
         els.emptyTitle.textContent = "No peers yet";
-        els.emptyDesc.textContent = "Add your first peer to generate its WireGuard configuration and QR code.";
-        els.emptyAction.textContent = "Add peer";
-        els.emptyAction.dataset.mode = "add";
+        els.emptyDesc.textContent = "Run the first-peer setup to check the server, name your device, and generate its WireGuard configuration and QR code.";
+        els.emptyAction.textContent = "Start setup";
+        els.emptyAction.dataset.mode = "wizard";
       } else {
         els.emptyTitle.textContent = "No matching peers";
         els.emptyDesc.textContent = "No peers match “" + state.filter.trim() + "”. Try a different name, address, or key.";
@@ -2260,6 +2859,8 @@
       '<div class="peer-actions">' +
         '<button type="button" class="btn btn-sm" data-action="config">' + ICONS.file + '<span>Config</span></button>' +
         '<button type="button" class="btn btn-sm" data-action="qr">' + ICONS.qr + '<span>QR code</span></button>' +
+        '<button type="button" class="btn btn-sm" data-action="rename">' + ICONS.edit + '<span>Rename</span></button>' +
+        '<button type="button" class="btn btn-sm" data-action="rotate">' + ICONS.rotate + '<span>Rotate</span></button>' +
         '<button type="button" class="btn btn-sm btn-ghost-danger" data-action="revoke" aria-label="Revoke peer">' + ICONS.trash + '<span>Revoke</span></button>' +
       '</div>';
 
@@ -2367,6 +2968,10 @@
       }
     } else if (action === "revoke") {
       openRevokeDialog(peer);
+    } else if (action === "rename") {
+      openRenameDialog(peer);
+    } else if (action === "rotate") {
+      openRotateDialog(peer);
     }
   });
 
@@ -2391,6 +2996,8 @@
       els.filterClear.hidden = true;
       renderPeers();
       els.peerFilter.focus();
+    } else if (els.emptyAction.dataset.mode === "wizard" || (state.data && !state.data.peers.length)) {
+      openWizard();
     } else {
       openAddDialog();
     }
@@ -2548,6 +3155,523 @@
       state.revoking = false;
       els.revokeCancel.disabled = false;
       setButtonLoading(els.revokeSubmit, false, "Revoke peer");
+    }
+  });
+
+  /* ---------- Live traffic history ---------- */
+
+  function trafficTotals(data) {
+    var rx = 0, tx = 0;
+    data.peers.forEach(function (peer) {
+      rx += peer.rx;
+      tx += peer.tx;
+    });
+    return { rx: rx, tx: tx };
+  }
+
+  function recordTraffic(data) {
+    var totals = trafficTotals(data);
+    var now = Date.now();
+    if (traffic.prevRx === null) {
+      traffic.samples.push({ t: now, rx: 0, tx: 0 });
+    } else {
+      var elapsed = (now - traffic.prevTime) / 1000;
+      if (!isFinite(elapsed) || elapsed <= 0) elapsed = POLL_MS / 1000;
+      var rxRate = 0, txRate = 0;
+      data.peers.forEach(function (peer) {
+        var prior = traffic.counters.get(peer.publicKey);
+        if (!prior) return;
+        rxRate += Math.max(0, peer.rx - prior.rx) / elapsed;
+        txRate += Math.max(0, peer.tx - prior.tx) / elapsed;
+      });
+      traffic.samples.push({ t: now, rx: rxRate, tx: txRate });
+    }
+    traffic.counters = new Map(data.peers.map(function (peer) {
+      return [peer.publicKey, {rx: peer.rx, tx: peer.tx}];
+    }));
+    traffic.prevRx = totals.rx;
+    traffic.prevTx = totals.tx;
+    traffic.prevTime = now;
+    while (traffic.samples.length > traffic.maxSamples) traffic.samples.shift();
+    renderTrafficChart();
+  }
+
+  function svgEl(name, attrs) {
+    var el = document.createElementNS("http://www.w3.org/2000/svg", name);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (key) { el.setAttribute(key, String(attrs[key])); });
+    }
+    return el;
+  }
+
+  function formatRate(bytesPerSecond) {
+    var n = Number(bytesPerSecond);
+    if (!isFinite(n) || n <= 0) return "0 B/s";
+    return formatBytes(n) + "/s";
+  }
+
+  function renderTrafficChart() {
+    var svg = els.trafficChart;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var W = 600, H = 140, padY = 10;
+    for (var g = 1; g <= 3; g++) {
+      var gridY = padY + ((H - padY * 2) / 4) * g;
+      svg.appendChild(svgEl("line", { x1: 0, y1: gridY, x2: W, y2: gridY, "class": "traffic-grid-line" }));
+    }
+
+    var samples = traffic.samples;
+    if (!samples.length) {
+      els.trafficEmpty.hidden = false;
+      els.trafficRxRate.textContent = "0 B/s";
+      els.trafficTxRate.textContent = "0 B/s";
+      els.trafficWindow.textContent = "Waiting for the first sample";
+      svg.setAttribute("aria-label", "Live traffic rate history: no samples yet");
+      return;
+    }
+    els.trafficEmpty.hidden = true;
+    var latest = samples[samples.length - 1];
+    els.trafficRxRate.textContent = formatRate(latest.rx);
+    els.trafficTxRate.textContent = formatRate(latest.tx);
+    var span = 0;
+    if (samples.length > 1) {
+      span = Math.max(0, Math.round((samples[samples.length - 1].t - samples[0].t) / 1000));
+    }
+    els.trafficWindow.textContent = samples.length > 1
+      ? "Last " + span + "s · " + samples.length + " samples"
+      : "Baseline captured — next poll measures throughput";
+    svg.setAttribute("aria-label", "Live traffic rate history. Latest received " + formatRate(latest.rx) + ", sent " + formatRate(latest.tx) + ".");
+
+    var maxRate = 1;
+    samples.forEach(function (sample) {
+      maxRate = Math.max(maxRate, sample.rx, sample.tx);
+    });
+    var scaleMax = maxRate * 1.15;
+    var slots = traffic.maxSamples;
+    var offset = slots - samples.length;
+    function xFor(i) { return 3 + ((offset + i) / (slots - 1)) * (W - 6); }
+    function yFor(v) { return H - padY - (v / scaleMax) * (H - padY * 2); }
+
+    function drawSeries(prop, cls) {
+      var points = [];
+      for (var i = 0; i < samples.length; i++) {
+        points.push(xFor(i).toFixed(2) + "," + yFor(samples[i][prop]).toFixed(2));
+      }
+      if (samples.length > 1) {
+        var area = xFor(0).toFixed(2) + "," + H + " " + points.join(" ") + " " + xFor(samples.length - 1).toFixed(2) + "," + H;
+        svg.appendChild(svgEl("polygon", { points: area, "class": "traffic-area is-" + cls }));
+      }
+      svg.appendChild(svgEl("polyline", { points: points.join(" "), "class": "traffic-line is-" + cls }));
+      svg.appendChild(svgEl("circle", {
+        cx: xFor(samples.length - 1).toFixed(2),
+        cy: yFor(latest[prop]).toFixed(2),
+        r: 2.6,
+        "class": "traffic-dot is-" + cls
+      }));
+    }
+    drawSeries("tx", "tx");
+    drawSeries("rx", "rx");
+  }
+
+  /* ---------- Routing diagnostics / settings ---------- */
+
+  function endpointPort(endpoint) {
+    var match = /:(\d+)\s*$/.exec(String(endpoint || "").trim());
+    if (!match) return 0;
+    var port = Number(match[1]);
+    return isFinite(port) && port > 0 && port <= 65535 ? port : 0;
+  }
+
+  function renderDiagnostics() {
+    if (!state.data) return;
+    var data = state.data;
+    var active = 0;
+    data.peers.forEach(function (peer) { if (isActive(peer)) active++; });
+    var healthClass = !data.healthKnown ? "unknown" : data.healthy ? "healthy" : "unhealthy";
+    els.diagHealth.textContent = !data.healthKnown ? "Unknown" : data.healthy ? "Healthy" : "Unhealthy";
+    els.diagHealth.className = "chip is-" + healthClass;
+    els.diagEndpoint.textContent = data.endpoint || "Not set";
+    els.diagListen.textContent = data.listen ? String(data.listen) : "Not reported";
+    els.diagAllowed.textContent = formatAllowed(data.allowed);
+    els.diagDns.textContent = data.dns || "Not set";
+    els.diagPeers.textContent = active + " active of " + data.peers.length + " total";
+
+    document.getElementById("reconcile").hidden = !data.healthKnown || data.healthy;
+    var notes = [];
+    if (data.healthKnown && !data.healthy) {
+      notes.push("The server reports an unhealthy state. Check manager logs and the kernel WireGuard interface before sharing configurations.");
+    }
+    var publicPort = endpointPort(data.endpoint);
+    if (publicPort && data.listen && publicPort !== data.listen) {
+      notes.push("Clients dial UDP " + publicPort + " at " + data.endpoint + ", while the local listener uses UDP " + data.listen + ". Forward UDP " + publicPort + " to local port " + data.listen + ".");
+    } else if (publicPort && data.listen) {
+      notes.push("Public endpoint port and local listener port both use UDP " + data.listen + ".");
+    }
+    if (data.dns === "-") {
+      notes.push("DNS is omitted from client configurations; clients use their local resolver settings.");
+    }
+    if (formatAllowed(data.allowed) === "—") {
+      notes.push("No default AllowedIPs are configured; clients will not route traffic through the tunnel until routes are set.");
+    }
+    if (!notes.length) {
+      notes.push("Routing configuration looks consistent. Re-download client profiles after changing endpoint, routes, or DNS.");
+    }
+    els.diagNote.textContent = notes.join(" ");
+  }
+
+  function openSettingsDialog() {
+    if (!state.data) return;
+    hideFormError(els.settingsError);
+    [els.settingsEndpoint, els.settingsListen, els.settingsAllowed, els.settingsDns].forEach(function (input) {
+      input.removeAttribute("aria-invalid");
+    });
+    els.settingsEndpoint.value = state.data.endpoint || "";
+    els.settingsListen.value = state.data.listen ? String(state.data.listen) : "";
+    els.settingsAllowed.value = typeof state.data.allowed === "string" ? state.data.allowed : formatAllowed(state.data.allowed);
+    els.settingsDns.value = state.data.dns || "";
+    renderDiagnostics();
+    setButtonLoading(els.settingsSave, false, "Save settings");
+    els.settingsDialog.showModal();
+    window.setTimeout(function () {
+      try { els.settingsEndpoint.focus(); } catch (e) {}
+    }, 0);
+  }
+
+  els.settingsBtn.addEventListener("click", openSettingsDialog);
+  document.getElementById("reconcile").addEventListener("click", async function () {
+    if (!window.confirm("Reapply saved settings and remove any unmanaged peers from bw0?")) return;
+    this.disabled = true;
+    try {
+      var res = await postAction("/reconcile", "apply");
+      if (!res.ok) throw new Error("Could not repair the interface. Check the service log.");
+      await loadData({manual:true});
+      renderDiagnostics();
+      toast("Reapplied saved settings", "success");
+    } catch (err) { showFormError(els.settingsError, err.message); }
+    finally { this.disabled = false; }
+  });
+
+  [els.settingsEndpoint, els.settingsListen, els.settingsAllowed, els.settingsDns].forEach(function (input) {
+    input.addEventListener("input", function () {
+      input.removeAttribute("aria-invalid");
+      if (!els.settingsError.hidden) hideFormError(els.settingsError);
+    });
+  });
+
+  els.settingsForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (state.savingSettings) return;
+    hideFormError(els.settingsError);
+    function list(value) {
+      return String(value || "").split(",").map(function (item) { return item.trim(); }).filter(function (item) { return item.length > 0; }).join(",");
+    }
+    var endpoint = els.settingsEndpoint.value.trim();
+    var listenRaw = els.settingsListen.value.trim();
+    var listen = Number(listenRaw);
+    var allowed = list(els.settingsAllowed.value);
+    var dns = list(els.settingsDns.value);
+    if (!endpoint) {
+      els.settingsEndpoint.setAttribute("aria-invalid", "true");
+      showFormError(els.settingsError, "Enter the public endpoint clients will dial.");
+      els.settingsEndpoint.focus();
+      return;
+    }
+    if (listenRaw === "" || !isFinite(listen) || Math.floor(listen) !== listen || listen < 1 || listen > 65535) {
+      els.settingsListen.setAttribute("aria-invalid", "true");
+      showFormError(els.settingsError, "Enter a local UDP listen port between 1 and 65535.");
+      els.settingsListen.focus();
+      return;
+    }
+    if (!allowed) {
+      els.settingsAllowed.setAttribute("aria-invalid", "true");
+      showFormError(els.settingsError, "Enter at least one default AllowedIPs network.");
+      els.settingsAllowed.focus();
+      return;
+    }
+    if (!dns) {
+      els.settingsDns.setAttribute("aria-invalid", "true");
+      showFormError(els.settingsError, "Enter DNS servers, or a dash (-) to omit DNS.");
+      els.settingsDns.focus();
+      return;
+    }
+    state.savingSettings = true;
+    setButtonLoading(els.settingsSave, true, "Saving…");
+    try {
+      var res = await postAction("/settings", JSON.stringify({
+        endpoint: endpoint,
+        listen: listen,
+        allowed: allowed,
+        dns: dns
+      }));
+      if (!res.ok) throw new Error(await readError(res, "Could not save settings"));
+      els.settingsDialog.close();
+      toast("Settings saved", "success");
+      await loadData({ manual: true });
+    } catch (err) {
+      showFormError(els.settingsError, (err && err.message) || "Could not save settings.");
+    } finally {
+      state.savingSettings = false;
+      setButtonLoading(els.settingsSave, false, "Save settings");
+    }
+  });
+
+  /* ---------- Backup panel ---------- */
+
+  els.backupCreate.addEventListener("click", async function () {
+    if (state.backingUp) return;
+    state.backingUp = true;
+    hideFormError(els.backupError);
+    setButtonLoading(els.backupCreate, true, "Creating snapshot…");
+    try {
+      var res = await postAction("/backup", "create");
+      if (!res.ok) throw new Error(await readError(res, "Could not create snapshot"));
+      var filename = (await res.text()).trim();
+      if (!filename) throw new Error("The server did not return a snapshot filename.");
+      els.backupResult.textContent = filename;
+      els.backupResultWrap.hidden = false;
+      toast("Snapshot created", "success");
+    } catch (err) {
+      showFormError(els.backupError, (err && err.message) || "Could not create snapshot.");
+    } finally {
+      state.backingUp = false;
+      setButtonLoading(els.backupCreate, false, "Create snapshot");
+    }
+  });
+
+  els.backupCopy.addEventListener("click", function () {
+    var filename = els.backupResult.textContent.trim();
+    if (filename) copyText(filename, "Snapshot filename copied");
+  });
+
+  /* ---------- Rotate keys dialog ---------- */
+
+  function openRotateDialog(peer) {
+    state.pendingRotateName = peer.name;
+    els.rotateName.textContent = peer.name;
+    hideFormError(els.rotateError);
+    setButtonLoading(els.rotateSubmit, false, "Rotate keys");
+    els.rotateCancel.disabled = false;
+    els.rotateDialog.showModal();
+    window.setTimeout(function () {
+      try { els.rotateCancel.focus(); } catch (e) {}
+    }, 0);
+  }
+
+  els.rotateForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (state.rotating || !state.pendingRotateName) return;
+    var name = state.pendingRotateName;
+    hideFormError(els.rotateError);
+    state.rotating = true;
+    setButtonLoading(els.rotateSubmit, true, "Rotating…");
+    els.rotateCancel.disabled = true;
+    try {
+      var res = await postAction("/rotate", name);
+      if (!res.ok) throw new Error(await readError(res, "Could not rotate peer keys"));
+      els.rotateDialog.close();
+      state.pendingRotateName = null;
+      toast("Keys rotated for “" + name + "”. Download and install its new configuration.", "success");
+      await loadData({ manual: true });
+    } catch (err) {
+      showFormError(els.rotateError, (err && err.message) || "Could not rotate peer keys.");
+    } finally {
+      state.rotating = false;
+      els.rotateCancel.disabled = false;
+      setButtonLoading(els.rotateSubmit, false, "Rotate keys");
+    }
+  });
+
+  /* ---------- Rename dialog ---------- */
+
+  function openRenameDialog(peer) {
+    els.renameForm.dataset.publicKey = peer.publicKey || "";
+    els.renameForm.dataset.originalName = peer.name;
+    els.renameInput.value = peer.name;
+    els.renameInput.removeAttribute("aria-invalid");
+    hideFormError(els.renameError);
+    setButtonLoading(els.renameSave, false, "Save name");
+    els.renameDialog.showModal();
+    window.setTimeout(function () {
+      try {
+        els.renameInput.focus();
+        els.renameInput.select();
+      } catch (e) {}
+    }, 0);
+  }
+
+  els.renameInput.addEventListener("input", function () {
+    if (els.renameInput.getAttribute("aria-invalid") === "true") {
+      els.renameInput.removeAttribute("aria-invalid");
+      hideFormError(els.renameError);
+    }
+  });
+
+  els.renameForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (state.renaming) return;
+    var name = els.renameInput.value.trim();
+    var publicKey = els.renameForm.dataset.publicKey || "";
+    if (!/^[A-Za-z0-9._-]{1,48}$/.test(name)) {
+      els.renameInput.setAttribute("aria-invalid", "true");
+      showFormError(els.renameError, "Use 1–48 letters, numbers, dots, underscores or hyphens.");
+      els.renameInput.focus();
+      return;
+    }
+    if (name === els.renameForm.dataset.originalName) {
+      els.renameDialog.close();
+      return;
+    }
+    hideFormError(els.renameError);
+    state.renaming = true;
+    setButtonLoading(els.renameSave, true, "Saving…");
+    try {
+      var res = await postAction("/rename", JSON.stringify({ publicKey: publicKey, name: name }));
+      if (!res.ok) throw new Error(await readError(res, "Could not rename peer"));
+      els.renameDialog.close();
+      toast("Peer renamed to “" + name + "”", "success");
+      await loadData({ manual: true });
+    } catch (err) {
+      showFormError(els.renameError, (err && err.message) || "Could not rename peer.");
+    } finally {
+      state.renaming = false;
+      setButtonLoading(els.renameSave, false, "Save name");
+    }
+  });
+
+  /* ---------- First peer onboarding wizard ---------- */
+
+  function populateWizardSummary() {
+    if (!state.data) return;
+    var data = state.data;
+    var unknown = !data.healthKnown;
+    var healthy = data.healthKnown && data.healthy;
+    els.wizardHealth.className = "notice" + (!unknown && !healthy ? " is-warn" : "");
+    els.wizardHealth.innerHTML = unknown ? ICONS.info : healthy ? ICONS.check : ICONS.alert;
+    var healthText = document.createElement("span");
+    healthText.textContent = unknown
+      ? "The server did not report interface health. Confirm the WireGuard interface is up before sharing a configuration."
+      : healthy
+        ? "Server reports a healthy interface and listener."
+        : "Server reports an unhealthy interface. Check manager logs before adding peers.";
+    els.wizardHealth.appendChild(healthText);
+    els.wizardAddress.textContent = data.address.split(",").join(", ") || "Not assigned";
+    els.wizardEndpoint.textContent = data.endpoint || "Not set";
+    els.wizardListen.textContent = data.listen ? String(data.listen) : "Not reported";
+    els.wizardAllowed.textContent = formatAllowed(data.allowed);
+    els.wizardDns.textContent = data.dns || "Not set";
+  }
+
+  function updateWizard() {
+    var step = wizard.step;
+    els.wizardStep1.hidden = step !== 1;
+    els.wizardStep2.hidden = step !== 2;
+    els.wizardStep3.hidden = step !== 3;
+    els.wizardDots.forEach(function (dot, index) {
+      var n = index + 1;
+      dot.classList.toggle("is-active", n === step);
+      dot.classList.toggle("is-done", n < step);
+      if (n === step) dot.setAttribute("aria-current", "step");
+      else dot.removeAttribute("aria-current");
+    });
+    els.wizardSkip.hidden = step !== 1;
+    els.wizardNext.hidden = step !== 1;
+    els.wizardBack.hidden = step !== 2;
+    els.wizardCreate.hidden = step !== 2;
+    els.wizardConfig.hidden = step !== 3;
+    els.wizardFinish.hidden = step !== 3;
+    if (wizard.createdName) els.wizardCreatedName.textContent = wizard.createdName;
+  }
+
+  function showWizardStep(step) {
+    wizard.step = step;
+    populateWizardSummary();
+    updateWizard();
+    window.setTimeout(function () {
+      try {
+        if (step === 1) els.wizardNext.focus();
+        else if (step === 2) els.wizardNameInput.focus();
+        else if (step === 3) els.wizardConfig.focus();
+      } catch (e) {}
+    }, 0);
+  }
+
+  function openWizard() {
+    wizard.step = 1;
+    wizard.createdName = "";
+    els.wizardCreatedName.textContent = "";
+    els.wizardNameInput.value = "";
+    els.wizardNameInput.removeAttribute("aria-invalid");
+    hideFormError(els.wizardError);
+    populateWizardSummary();
+    updateWizard();
+    if (!els.wizardDialog.open) els.wizardDialog.showModal();
+    window.setTimeout(function () {
+      try { els.wizardNext.focus(); } catch (e) {}
+    }, 0);
+  }
+
+  function maybeAutoOpenWizard() {
+    if (state.wizardAutoConsidered) return;
+    state.wizardAutoConsidered = true;
+    if (!state.data || state.data.peers.length) return;
+    window.setTimeout(function () {
+      if (!state.data || state.data.peers.length) return;
+      if (els.wizardDialog.open || document.querySelector("dialog[open]")) return;
+      openWizard();
+    }, 250);
+  }
+
+  els.wizardSkip.addEventListener("click", function () { els.wizardDialog.close(); });
+  els.wizardFinish.addEventListener("click", function () { els.wizardDialog.close(); });
+  els.wizardNext.addEventListener("click", function () { showWizardStep(2); });
+  els.wizardBack.addEventListener("click", function () {
+    if (wizard.adding) return;
+    hideFormError(els.wizardError);
+    els.wizardNameInput.removeAttribute("aria-invalid");
+    showWizardStep(1);
+  });
+  els.wizardNameInput.addEventListener("input", function () {
+    if (els.wizardNameInput.getAttribute("aria-invalid") === "true") {
+      els.wizardNameInput.removeAttribute("aria-invalid");
+      hideFormError(els.wizardError);
+    }
+  });
+  els.wizardConfig.addEventListener("click", function () {
+    var name = wizard.createdName;
+    var peer = null;
+    if (state.data && name) {
+      state.data.peers.forEach(function (item) { if (item.name === name) peer = item; });
+    }
+    els.wizardDialog.close();
+    if (peer) openPeerDialog(peer, "config");
+    else toast("Peer added, but it is not in the current snapshot. Refresh and open it from the peer list.", "error");
+  });
+  els.wizardForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (wizard.step !== 2 || wizard.adding) return;
+    var name = els.wizardNameInput.value.trim();
+    if (!/^[A-Za-z0-9._-]{1,48}$/.test(name)) {
+      els.wizardNameInput.setAttribute("aria-invalid", "true");
+      showFormError(els.wizardError, "Use 1–48 letters, numbers, dots, underscores or hyphens.");
+      els.wizardNameInput.focus();
+      return;
+    }
+    hideFormError(els.wizardError);
+    els.wizardNameInput.removeAttribute("aria-invalid");
+    wizard.adding = true;
+    setButtonLoading(els.wizardCreate, true, "Adding…");
+    try {
+      var res = await postAction("/add", name);
+      if (!res.ok) throw new Error(await readError(res, "Could not add peer"));
+      wizard.createdName = name;
+      els.wizardCreatedName.textContent = name;
+      toast("Peer “" + name + "” added", "success");
+      await loadData({ manual: true });
+      showWizardStep(3);
+    } catch (err) {
+      showFormError(els.wizardError, (err && err.message) || "Could not add peer.");
+    } finally {
+      wizard.adding = false;
+      setButtonLoading(els.wizardCreate, false, "Create peer");
     }
   });
 
@@ -2756,6 +3880,10 @@
     if (dialog === routesDialog && routesSave.disabled) return true;
     if (dialog === els.addDialog && state.adding) return true;
     if (dialog === els.revokeDialog && state.revoking) return true;
+    if (dialog === els.rotateDialog && state.rotating) return true;
+    if (dialog === els.renameDialog && state.renaming) return true;
+    if (dialog === els.settingsDialog && state.savingSettings) return true;
+    if (dialog === els.wizardDialog && wizard.adding) return true;
     return false;
   }
 
