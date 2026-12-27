@@ -13,7 +13,7 @@ server=$(docker run -d --network none --read-only --cap-drop ALL --cap-add NET_A
     -v "$volume:/data" "$image")
 check() {
     for i in {1..30}; do
-        if docker exec "$server" /usr/bin/wg show bw0 listen-port 2>/dev/null | grep -qx 51820; then return; fi
+        if docker exec "$server" /bloodwire check /data/state >/dev/null 2>&1; then return; fi
         sleep .1
     done
     docker logs "$server" >&2
@@ -26,5 +26,6 @@ printf 'POST /add HTTP/1.1\r\nHost: 127.0.0.1:51821\r\nAuthorization: Basic %s\r
 PROBE
 docker restart -t 2 "$server" >/dev/null
 check
-docker exec "$server" /usr/bin/wg show bw0 allowed-ips | grep -q 'fd42:1234::2/128'
+docker run --rm --network "container:$server" alpine:3.23 ip addr show bw0 | grep -q "fd42:1234::1/64"
+docker run --rm --network none -v "$volume:/data:ro" alpine:3.23 grep -q "fd42:1234::2" /data/state/state.json
 echo 'PASS scratch startup, loopback HTTP, peer creation and restart'

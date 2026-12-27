@@ -25,7 +25,7 @@ sleep 4
 pids=$(docker top "$container" -eo pid | tail -n +2 | xargs)
 extra=
 if [[ -n $scratch ]]; then
-    docker exec "$scratch" /usr/bin/wg show bw0 listen-port | grep -qx 51820
+    docker exec "$scratch" /bloodwire check /data/state
     extra=$(docker top "$scratch" -eo pid | tail -n +2 | xargs)
 fi
 unshare -Urn bash -euo pipefail -s "$pids" "$extra" <<'SANDBOX'

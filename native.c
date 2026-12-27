@@ -28,6 +28,7 @@
 
 #ifdef BW_NETLINK
 #include "netlink.h"
+#include "route.h"
 static bool direct = true;
 #endif
 
@@ -404,6 +405,10 @@ static bool dispatch(char *op, char *s) {
     if (backend && !EQ(backend, "tools") && !EQ(backend, "netlink"))
       return false;
     direct = !backend || EQ(backend, "netlink");
+#ifdef BW_STANDALONE
+    if (!direct)
+      return false;
+#endif
 #else
     if (backend && !EQ(backend, "tools"))
       return false;
@@ -434,6 +439,12 @@ static bool dispatch(char *op, char *s) {
     return spawn();
   if (EQ(op, "load"))
     return load("state.json", state) && put(state);
+  if (EQ(op, "snapshot-owner")) {
+    char path[4096];
+    if (snprintf(path, sizeof path, "%s/owner", s) >= (int)sizeof path)
+      return false;
+    return load(path, output) && strlen(output) == 64;
+  }
   if (EQ(op, "snapshot"))
     return snapshot(s);
   if (EQ(op, "local-backup")) {
@@ -474,27 +485,37 @@ static bool dispatch(char *op, char *s) {
     managed_index = if_nametoindex(DEV);
     if (!managed_index)
       return put("absent");
-    bool valid;
 #ifdef BW_NETLINK
     if (direct)
-      valid = nl_probe(DEV, managed_index);
-    else
+      return nl_probe(DEV, managed_index) &&
+             link_owner(managed_index, output, LIMIT);
 #endif
-      valid = RUN(WG, "show", DEV, "public-key");
-    return valid &&
+    return RUN(WG, "show", DEV, "public-key") &&
            tool("", (char *[]){IP, "-j", "link", "show", "dev", DEV, NULL},
                 true);
   }
   if (EQ(op, "create-link")) {
-    if (!RUN(IP, "link", "add", DEV, "type", "wireguard") ||
-        !RUN(IP, "link", "set", DEV, "alias", s))
+#ifdef BW_NETLINK
+    if (direct) {
+      if (!link_create(DEV, s))
+        return false;
+    } else
+#endif
+        if (!RUN(IP, "link", "add", DEV, "type", "wireguard") ||
+            !RUN(IP, "link", "set", DEV, "alias", s))
       return false;
     managed_index = if_nametoindex(DEV);
     return managed_index != 0;
   }
-  if (EQ(op, "address"))
-    return managed_index && managed_index == if_nametoindex(DEV) &&
-           RUN(IP, "address", "replace", s, "dev", DEV);
+  if (EQ(op, "address")) {
+    if (!managed_index || managed_index != if_nametoindex(DEV))
+      return false;
+#ifdef BW_NETLINK
+    if (direct)
+      return link_address(managed_index, s);
+#endif
+    return RUN(IP, "address", "replace", s, "dev", DEV);
+  }
   if ((EQ(op, "apply") || EQ(op, "up") || EQ(op, "stats")) &&
       (!managed_index || managed_index != if_nametoindex(DEV)))
     return false;
@@ -508,12 +529,23 @@ static bool dispatch(char *op, char *s) {
         if (tool(s, (char *[]){WG, "syncconf", DEV, "/dev/stdin", NULL}, false))
       return true;
     // A failed revoke must not silently leave a stale authorized peer.
-    if (managed_index == if_nametoindex(DEV))
-      RUN(IP, "link", "set", DEV, "down");
+    if (managed_index == if_nametoindex(DEV)) {
+#ifdef BW_NETLINK
+      if (direct)
+        link_set(managed_index, false);
+      else
+#endif
+        RUN(IP, "link", "set", DEV, "down");
+    }
     return false;
   }
-  if (EQ(op, "up"))
+  if (EQ(op, "up")) {
+#ifdef BW_NETLINK
+    if (direct)
+      return link_set(managed_index, true);
+#endif
     return RUN(IP, "link", "set", DEV, "mtu", "1420", "up");
+  }
   if (EQ(op, "stats")) {
 #ifdef BW_NETLINK
     if (direct)

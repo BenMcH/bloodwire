@@ -6,3 +6,5 @@
 !libbloodwire.a
 !netlink.c
 !netlink.h
+!route.c
+!route.h

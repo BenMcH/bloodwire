@@ -17,7 +17,7 @@ Tests need Bash, Python 3, curl, ping, nftables, wg-quick, util-linux and enable
 
 ## Static container
 
-Run `make test-image` for a Linux amd64 scratch image and isolated smoke test. See [deployment instructions](deploy/README.md) for persistent storage, private UI access, and the optional native systemd service. The container build statically links all three programs and runs with a read-only root filesystem. It requires the host kernel WireGuard implementation.
+Run `make test-image` for a Linux amd64 scratch image and isolated smoke test. See [deployment instructions](deploy/README.md) for persistent storage, private UI access, and the optional native systemd service. The final image contains one statically linked executable and a data mount point. It runs with a read-only root filesystem. Use `make static` to extract `build/bloodwire-amd64` with its SHA-256 file, or `make test-static` to run the full isolated tunnel tests against that executable. It requires the host kernel WireGuard implementation.
 
 ## First run in a disposable VM
 
@@ -88,7 +88,7 @@ Online backup reads a single published generation, validates it and refuses to o
 
 ## Boundaries and measurements
 
-[Blood](main.blood) owns [state and allocation](state.blood), [network validation](network.blood), [legacy migration](migration.blood), request dispatch and config rendering. The [native adapter](native.c) uses C for process isolation, Linux file operations, library bindings and tool execution. Blood's installed standard library had no dedicated WireGuard Netlink binding. Direct integration would require handling [multipart get-device replies and set-device updates](https://docs.kernel.org/netlink/specs/wireguard.html). This build delegates that work to WireGuard tools. Secrets go through memory-backed descriptors, never shell commands. The kernel handles tunnel cryptography.
+[Blood](main.blood) owns [state and allocation](state.blood), [network validation](network.blood), [legacy migration](migration.blood), request dispatch and config rendering. The [native adapter](native.c) uses C for process isolation, Linux file operations, library bindings and tool execution. The standalone build uses the [official WireGuard library](netlink.c) for [Generic Netlink](https://docs.kernel.org/netlink/specs/wireguard.html) and [libnl-route](route.c) for addresses and link state. The reference tools build passes secrets through memory-backed descriptors, never shell commands. The kernel handles tunnel cryptography.
 
 The HTTP child forks before VPN state is loaded, enters an empty chroot, drops capabilities and sets no-new-privileges. It switches to UID/GID 65534 where mapped. The privileged parent exposes a small request protocol over a private socket pair. The web process is trusted to authorize peer operations, including intentional client secret export. A compromise of the UI could manage peers. Server private keys are excluded from that protocol. This is an early implementation without an independent security audit.
 
@@ -96,13 +96,13 @@ Run `make && make image && IMAGE=bloodwire:local bash tests/idle.sh` for an opti
 
 | Idle measurement | Native Bloodwire | Scratch Bloodwire | wg-easy v14 |
 |---|---:|---:|---:|
-| Summed process RSS, start → end | 8,260 → 8,260 KiB | 1,364 → 1,364 KiB | 68,488 → 67,452 KiB |
+| Summed process RSS, start → end | 8,288 → 8,288 KiB | 1,628 → 1,628 KiB | 67,940 → 67,068 KiB |
 | User + system CPU ticks over 30 s | 0 | 0 | 4 |
 | Average fraction of one core | below tick resolution | below tick resolution | 0.133% |
-| Executable bytes | 894,872 | 1,092,712 | — |
-| Docker image bytes | — | 2,043,496 | 174,738,886 |
+| Executable bytes | 987,232 | 1,369,320 | — |
+| Docker image bytes | — | 1,369,320 | 174,738,886 |
 
-RSS is sampled from process stat counters and can double-count shared pages. CPU excludes short-lived subprocesses. The native executable excludes shared libraries and tools. The scratch image includes static ip and wg. These are idle observations, not sustained-load results.
+RSS is sampled from process stat counters and can double-count shared pages. CPU excludes short-lived subprocesses. The native executable excludes shared libraries and tools. The scratch build has no helper executables. These are idle observations, not sustained-load results.
 
 ## Dashboard checks
 

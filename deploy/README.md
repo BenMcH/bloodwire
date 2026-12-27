@@ -4,7 +4,9 @@ Keep the existing VPN separate. Run only one manager per network namespace. Ensu
 
 ## Scratch image
 
-Use `make image` from the repository root. The Makefile stages the Blood musl archive and the embedded frontend before Docker builds the static Linux amd64 image. The final filesystem contains Bloodwire, the official wg and ip programs, and a data mount point. There is no shell or dynamic loader. The build pins the Alpine base digest and checks the four upstream source hashes in [sources.sha256](../sources.sha256). Alpine compiler and libsodium package revisions follow the 3.23 repositories.
+Use `make image` from the repository root. The Makefile stages the Blood musl archive and the embedded frontend before Docker builds the static Linux amd64 image. The final filesystem contains only /bloodwire and a data mount point. There is no shell or dynamic loader. The build pins the Alpine base digest and checks the three upstream source hashes in [sources.sha256](../sources.sha256). Alpine compiler, libnl and libsodium package revisions follow the 3.23 repositories.
+
+The default architecture is amd64. For arm64 use `make static ARCH=arm64 IMAGE=bloodwire:arm64` with an arm64-capable Docker builder. The Blood archive was cross-compiled for arm64, but the linked image and tests have only been verified on amd64. The native Netlink build also requires pkg-config and libnl-route-3 development headers. The scratch executable uses Netlink exclusively and rejects the tools override. The optional read-only `bloodwire check DIR` compares stored configuration against the owned kernel interface in the current network namespace. It requires NET_ADMIN and does not start the web process.
 
 For an automated smoke test run `make test-image`. It creates a temporary Docker volume, runs without external networking, and verifies HTTP peer creation and restart. For a persistent lab deployment, replace the example endpoint and subnets and pick a new volume.
 

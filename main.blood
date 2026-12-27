@@ -164,7 +164,7 @@ fn run(a: Vec<str>) -> bool needs { Linux } {
     let raw = ""
     if cmd == "import" && a.len() == 6 { raw = legacy(call("file",a[2])) }
     else if cmd == "restore" && a.len() == 3 { raw = call("file",a[2]) }
-    else if cmd == "backup" && a.len() == 3 { raw = call("snapshot",a[1]) }
+    else if cmd == "backup" && a.len() == 3 || cmd == "check" && a.len() == 2 { raw = call("snapshot",a[1]) }
     else if cmd == "serve" && a.len() == 2 ||
             cmd == "settings" && (a.len() == 5 || a.len() == 6) ||
             cmd == "enable-ipv6" && a.len() == 3 ||
@@ -195,6 +195,10 @@ fn run(a: Vec<str>) -> bool needs { Linux } {
     }
     if !valid(s) { return false }
     if cmd == "serve" { return serve(mut s) }
+    if cmd == "check" {
+        let info = std.json.decode<Vec<LinkInfo>>(call("link","")) ?? { return false }
+        return info.len() == 1 && info[0].ifalias == call("snapshot-owner",a[1]) && matches(s,call("stats",""))
+    }
     if cmd == "backup" { return call("backup",a[2]) == "ok" }
     if fresh && call("create",a[1]) != "ok" { return false }
     call("save",std.json.encode(s)) == "ok"
