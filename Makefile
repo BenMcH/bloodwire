@@ -3,11 +3,11 @@ all: bloodwire
 bloodwire: native.c dashboard.h libbloodwire.a
 	/usr/bin/cc -O2 -Wall -fstack-protector-strong -Wl,-z,relro,-z,now -o $@ native.c libbloodwire.a -lmicrohttpd -lqrencode -lsodium -lm -lpthread -ldl
 libbloodwire.a: $(wildcard *.blood)
-	blood build bloodwire --emit staticlib --emit-header bw.h -o $@
+	blood build --frozen bloodwire --emit staticlib --emit-header bw.h -o $@
 dashboard.h: ui/index.html
 	( cat $<; printf '\0' ) | xxd -i -n ui_index_html > $@
 test: all
-	blood test
+	blood test --frozen
 	python3 tests/legacy.py
 	python3 tests/v15.py
 	bash tests/tunnel.sh
@@ -26,7 +26,7 @@ STAGE = build/image-$(ARCH)
 image: dashboard.h
 	@test -n "$(TARGET_$(ARCH))" || { echo 'Set ARCH=amd64 or ARCH=arm64'; exit 1; }
 	mkdir -p $(STAGE)
-	blood build bloodwire --target $(TARGET_$(ARCH)) --emit staticlib --emit-header $(STAGE)/bw.h -o $(STAGE)/libbloodwire.a
+	blood build --frozen bloodwire --target $(TARGET_$(ARCH)) --emit staticlib --emit-header $(STAGE)/bw.h -o $(STAGE)/libbloodwire.a
 	cp Dockerfile sources.sha256 native.c route.c route.h netlink.c netlink.h dashboard.h .dockerignore $(STAGE)/
 	docker build --platform linux/$(ARCH) -t $(IMAGE) $(STAGE)
 

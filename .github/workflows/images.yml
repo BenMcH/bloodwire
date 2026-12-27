@@ -35,7 +35,7 @@ jobs:
           command -v xxd || sudo apt-get install -y xxd
       - name: Build and verify release
         run: |
-          blood test
+          blood test --frozen
           make static ARCH=${{ matrix.arch }}
           bash tests/image.sh
           BLOODWIRE_IMAGE=bloodwire:local bash tests/compose.sh
