@@ -412,6 +412,18 @@ static void web(pid_t parent) {
   struct sockaddr_in addr = {.sin_family = AF_INET,
                              .sin_addr.s_addr = htonl(INADDR_LOOPBACK),
                              .sin_port = htons(51821)};
+  // Docker forwards published ports to the bridge address. Never use a
+  // wildcard listener: VPN clients must not gain access through bw0.
+  const char *iface = getenv("BLOODWIRE_ADMIN_INTERFACE");
+  if (iface && *iface) {
+    if (!EQ(iface, "eth0")) _exit(1);
+    struct ifreq req = {.ifr_name = "eth0"};
+    int fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd < 0 || ioctl(fd, SIOCGIFADDR, &req)) _exit(1);
+    close(fd);
+    addr.sin_addr = ((struct sockaddr_in *)&req.ifr_addr)->sin_addr;
+    if (addr.sin_addr.s_addr == INADDR_ANY) _exit(1);
+  }
   struct MHD_Daemon *d = MHD_start_daemon(
       MHD_USE_INTERNAL_POLLING_THREAD, 51821, NULL, NULL, handle, NULL,
       MHD_OPTION_SOCK_ADDR, &addr, MHD_OPTION_CONNECTION_TIMEOUT, 10u,

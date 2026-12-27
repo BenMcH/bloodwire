@@ -1,0 +1,65 @@
+name: Release images
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency: release-images
+env:
+  REPO: ghcr.io/benmch/bloodwire
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            compiler: x86_64
+            checksum: 22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            compiler: arm64
+            checksum: d91624e00ac7560d213b17b6e0e44bd147710971a15a4fbd6985bf6efb506d7e
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blood 0.0.23
+        run: |
+          curl -fsSL --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23-linux-${{ matrix.compiler }}.tar.gz -o /tmp/blood.tgz
+          echo "${{ matrix.checksum }}  /tmp/blood.tgz" | sha256sum -c -
+          mkdir /tmp/compiler
+          tar xzf /tmp/blood.tgz -C /tmp/compiler
+          echo /tmp/compiler >> "$GITHUB_PATH"
+          command -v xxd || sudo apt-get install -y xxd
+      - name: Build and verify release
+        run: |
+          blood test
+          make static ARCH=${{ matrix.arch }}
+          bash tests/image.sh
+          BLOODWIRE_IMAGE=bloodwire:local bash tests/compose.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bloodwire-${{ matrix.arch }}
+          path: build/bloodwire-${{ matrix.arch }}*
+          if-no-files-found: error
+      - name: Push verified image
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tag="$REPO:sha-$GITHUB_SHA-${{ matrix.arch }}"
+          docker tag bloodwire:local "$tag"
+          docker push "$tag"
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish manifest and verify both architectures
+        run: |
+          version=$(awk -F'"' '/version:/ {print $2}' package.blood)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$REPO:$version" -t "$REPO:${version%.*}" -t "$REPO:latest" \
+            "$REPO:sha-$GITHUB_SHA-amd64" "$REPO:sha-$GITHUB_SHA-arm64"
+          docker buildx imagetools inspect "$REPO:$version" --raw | jq -e '[.manifests[].platform.architecture] | sort == ["amd64","arm64"]'
