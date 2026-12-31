@@ -16,18 +16,18 @@ jobs:
           - arch: amd64
             runner: ubuntu-24.04
             compiler: x86_64
-            checksum: 48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6
+            checksum: cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a
           - arch: arm64
             runner: ubuntu-24.04-arm
             compiler: arm64
-            checksum: 5dfb7513c951b806aa32caf6c2bfedefd07e509571634624f5f27062ad219870
+            checksum: ad4bcbe4fe12e65ca046b0d20f3ee0da6071c7149c9a466cf1626da9133971a8
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Install Blood 0.0.26
+      - name: Install Blood 0.0.27
         run: |
-          curl -fsSL --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-linux-${{ matrix.compiler }}.tar.gz -o /tmp/blood.tgz
+          curl -fsSL --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-${{ matrix.compiler }}.tar.gz -o /tmp/blood.tgz
           echo "${{ matrix.checksum }}  /tmp/blood.tgz" | sha256sum -c -
           mkdir /tmp/compiler
           tar xzf /tmp/blood.tgz -C /tmp/compiler
