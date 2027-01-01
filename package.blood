@@ -1,6 +1,6 @@
 Package {
     name: "bloodwire"
-    toolchain: "0.0.28"
+    toolchain: "0.0.30"
     version: "0.2.1"
     ffi: Ffi {
         symbols: ["bw_*"]
